@@ -28,7 +28,7 @@
 // ⚙️ CORE CONFIGURATION (v16.0.2)
 // ============================================================================
 const CONFIG = {
-  VERSION: '16.0.2-COMMERCIAL',
+  VERSION: '16.0.3-DEEP-PERIOD',
   SHEET_NAMES: {
     LOGS: 'Logs',
     EXPENSES: 'Expenses',
@@ -1189,21 +1189,36 @@ function calcStats(logs, expenses, start, end) {
   return { revenue: revenue, volume: volume, txCount: salesLogs.length, expenses: totalExp, profit: revenue - totalExp };
 }
 
-function getFilteredDataByPeriod(period) {
+function getFilteredDataByPeriod(period, customStart, customEnd) {
   const data = getAllData();
   const now = new Date();
   let start, end = new Date(now.getTime() + 86400000);
-  switch (period) {
-    case 'today': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
-    case 'yesterday': start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); end = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
-    case '7days': start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); break;
-    case 'thisMonth': start = new Date(now.getFullYear(), now.getMonth(), 1); break;
-    case 'lastMonth': start = new Date(now.getFullYear(), now.getMonth() - 1, 1); end = new Date(now.getFullYear(), now.getMonth(), 1); break;
-    default: start = new Date(0);
+  if (customStart && customEnd) {
+    start = new Date(customStart);
+    end = new Date(customEnd);
+  } else {
+    switch (period) {
+      case 'today': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+      case 'yesterday': start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); end = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+      case '7days': start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); break;
+      case 'thisWeek': {
+        const day = now.getDay();
+        const diff = day === 0 ? 6 : day - 1;
+        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
+        start.setHours(0, 0, 0, 0);
+        break;
+      }
+      case 'thisMonth': start = new Date(now.getFullYear(), now.getMonth(), 1); break;
+      case 'lastMonth': start = new Date(now.getFullYear(), now.getMonth() - 1, 1); end = new Date(now.getFullYear(), now.getMonth(), 1); break;
+      case '30days': start = new Date(now.getTime() - 30 * 86400000); break;
+      default: start = new Date(0);
+    }
   }
   return {
-    logs: data.logs.filter(l => { const d = new Date(l.timestamp); return d >= start && d <= end; }),
-    expenses: data.expenses.filter(e => { const d = new Date(e.timestamp); return d >= start && d <= end; })
+    logs: data.logs.filter(l => { const d = new Date(l.timestamp); return d >= start && d < end; }),
+    expenses: data.expenses.filter(e => { const d = new Date(e.timestamp); return d >= start && d < end; }),
+    start: start,
+    end: end
   };
 }
 
@@ -1505,8 +1520,12 @@ function handleTextMessage(event) {
     case 'monthly': replyMonthlyReport(replyToken); break;
     case 'today': replySalesReport(replyToken, 'today'); break;
     case 'yesterday': replySalesReport(replyToken, 'yesterday'); break;
+    case 'thisWeek': replySalesReport(replyToken, 'thisWeek'); break;
     case '7days': replySalesReport(replyToken, '7days'); break;
     case 'month': replySalesReport(replyToken, 'thisMonth'); break;
+    case 'lastMonth': replySalesReport(replyToken, 'lastMonth'); break;
+    case '30days': replySalesReport(replyToken, '30days'); break;
+    case 'customPeriod': replySalesReport(replyToken, 'custom', command.start, command.end, command.label); break;
     case 'profit': replyProfitReport(replyToken); break;
     case 'cost': replyCostAnalysis(replyToken); break;
     case 'stock': replyStockReport(replyToken); break;
@@ -1603,9 +1622,38 @@ function parseCommand(text) {
   if (['สัปดาห์นี้', 'thisweek'].includes(t)) return { action: 'weekly' };
   if (['รายเดือน'].includes(t)) return { action: 'monthly' };
   if (['วันนี้', 'today', 'ยอดวันนี้', 'สรุปวันนี้'].includes(t)) return { action: 'today' };
-  if (['เมื่อวาน', 'yesterday', 'ยอดเมื่อวาน'].includes(t)) return { action: 'yesterday' };
-  if (['7วัน', '7days'].includes(t)) return { action: '7days' };
-  if (['เดือนนี้', 'month', 'thisMonth'].includes(t)) return { action: 'month' };
+  if (['เมื่อวาน', 'yesterday', 'ยอดเมื่อวาน', 'สรุปเมื่อวาน'].includes(t)) return { action: 'yesterday' };
+  if (['สัปดาห์นี้', 'thisweek', 'this week', 'สัปดาห์', 'week'].includes(t)) return { action: 'thisWeek' };
+  if (['7วัน', '7days', '7 วัน'].includes(t)) return { action: '7days' };
+  if (['เดือนนี้', 'month', 'thisMonth', 'this month'].includes(t)) return { action: 'month' };
+  if (['เดือนก่อน', 'lastmonth', 'last month', 'เดือนก่อนหน้า'].includes(t)) return { action: 'lastMonth' };
+  if (['30วัน', '30days', '30 วัน'].includes(t)) return { action: '30days' };
+  // Custom single date: 15/11 or 15/11/2568
+  var dateMatch = t.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?$/);
+  if (dateMatch) {
+    var now = new Date();
+    var y = dateMatch[3] ? Number(dateMatch[3]) : now.getFullYear();
+    if (y < 100) y += y < 50 ? 2000 : 1900;
+    if (y > 2400) y -= 543;
+    var start = new Date(y, Number(dateMatch[2]) - 1, Number(dateMatch[1]));
+    var end = new Date(start.getTime() + 86400000);
+    return { action: 'customPeriod', start: start, end: end, label: start.getDate() + '/' + (start.getMonth() + 1) + '/' + (start.getFullYear() + 543) };
+  }
+  // Range: ระหว่าง 1/11 - 15/11
+  var rangeMatch = t.match(/(?:ระหว่าง|จาก)\s*(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\s*(?:-|ถึง|ถึง)\s*(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
+  if (rangeMatch) {
+    var now2 = new Date();
+    var y1 = rangeMatch[3] ? Number(rangeMatch[3]) : now2.getFullYear();
+    var y2 = rangeMatch[6] ? Number(rangeMatch[6]) : now2.getFullYear();
+    if (y1 < 100) y1 += y1 < 50 ? 2000 : 1900;
+    if (y2 < 100) y2 += y2 < 50 ? 2000 : 1900;
+    if (y1 > 2400) y1 -= 543;
+    if (y2 > 2400) y2 -= 543;
+    var s = new Date(y1, Number(rangeMatch[2]) - 1, Number(rangeMatch[1]));
+    var e = new Date(y2, Number(rangeMatch[5]) - 1, Number(rangeMatch[4]));
+    e.setDate(e.getDate() + 1);
+    return { action: 'customPeriod', start: s, end: e, label: rangeMatch[1] + '/' + rangeMatch[2] + ' - ' + rangeMatch[4] + '/' + rangeMatch[5] };
+  }
   if (['กำไร', 'profit', 'ขาดทุน', 'กำไรสุทธิ'].includes(t)) return { action: 'profit' };
   if (['ต้นทุน', 'cost', 'ค่าใช้จ่าย'].includes(t)) return { action: 'cost' };
   if (['สต๊อก', 'สต็อก', 'stock', 'คงเหลือ', 'inventory'].includes(t)) return { action: 'stock' };
@@ -2018,11 +2066,11 @@ function handleFollow(event) {
     '• วันนี้ ฝาแดง14 บีเอ็ม16 น้ำดิบ4\n' +
     '• พรุ่งนี้ A14 BM16 T4\n' +
     '• 15/10/26 A14 BM16 T4\n\n' +
-    '📊 รายงานสวยงาม:\n' +
+    '📊 รายงานเชิงลึก (ยืดหยุ่น):\n' +
     '• สรุป (ทุกอย่างใน 1 ข้อความ)\n' +
-    '• รายงานวันนี้\n' +
-    '• รายงานสัปดาห์\n' +
-    '• รายงานเดือน\n\n' +
+    '• วันนี้ · เมื่อวาน · สัปดาห์นี้ · เดือนนี้ · เดือนก่อน\n' +
+    '• 15/11 หรือ ระหว่าง 1/11 - 15/11\n' +
+    '• รายงานวันนี้ / รายงานสัปดาห์ / รายงานเดือน\n\n' +
     '🎯 KPI ขั้นสูง:\n' +
     '• rfm · clv · churn · pnl\n' +
     '• abc · pareto · breakeven\n' +
@@ -3641,11 +3689,11 @@ function replyCashFlowForecast(replyToken) {
   } catch (err) { replyText(replyToken, '❌ เกิดข้อผิดพลาด: ' + err.toString()); }
 }
 
-function replySalesReport(replyToken, period) {
+function replySalesReport(replyToken, period, customStart, customEnd, customLabel) {
   try {
-    const data = getFilteredDataByPeriod(period);
-    const { logs, expenses } = data;
-    const salesLogs = logs.filter(l => l.type === 'OUT');
+    const data = getFilteredDataByPeriod(period === 'custom' ? null : period, customStart, customEnd);
+    const { logs, expenses, start, end } = data;
+    const salesLogs = logs.filter(l => l.type === 'OUT').sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
     const totalRev = salesLogs.reduce((s, l) => s + Number(l.total || 0), 0);
     const totalVol = salesLogs.reduce((s, l) => s + Number(l.qty || 0), 0);
     const totalExp = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -3654,37 +3702,172 @@ function replySalesReport(replyToken, period) {
     const redQty = salesLogs.filter(l => l.recipeType === 'RED').reduce((s, l) => s + Number(l.qty || 0), 0);
     const bmQty = salesLogs.filter(l => l.recipeType === 'BM').reduce((s, l) => s + Number(l.qty || 0), 0);
     const origQty = salesLogs.filter(l => l.recipeType === 'ORIGINAL').reduce((s, l) => s + Number(l.qty || 0), 0);
+    const redRev = salesLogs.filter(l => l.recipeType === 'RED').reduce((s, l) => s + Number(l.total || 0), 0);
+    const bmRev = salesLogs.filter(l => l.recipeType === 'BM').reduce((s, l) => s + Number(l.total || 0), 0);
+    const origRev = salesLogs.filter(l => l.recipeType === 'ORIGINAL').reduce((s, l) => s + Number(l.total || 0), 0);
     const cashRev = salesLogs.filter(l => l.paymentMethod === 'CASH').reduce((s, l) => s + Number(l.total || 0), 0);
     const transferRev = totalRev - cashRev;
-    const periodText = { today: 'วันนี้', yesterday: 'เมื่อวาน', '7days': '7 วันย้อนหลัง', thisMonth: 'เดือนนี้' }[period] || period;
+    const atv = txCount > 0 ? totalRev / txCount : 0;
+    const margin = totalRev > 0 ? (profit / totalRev) * 100 : 0;
+
+    // Gross profit estimate
+    let grossProfit = 0;
+    salesLogs.forEach(l => {
+      try {
+        const cost = getUnitCostFromConfig(l.recipeType);
+        const unitPrice = Number(l.unitPrice || (l.qty ? l.total / l.qty : 0));
+        grossProfit += (unitPrice - cost) * Number(l.qty || 0);
+      } catch (e) {}
+    });
+
+    // Product breakdown
+    const byProd = {};
+    salesLogs.forEach(l => {
+      const key = l.productName || l.recipeType || 'ไม่ระบุ';
+      if (!byProd[key]) byProd[key] = { qty: 0, rev: 0, rt: l.recipeType, bills: 0 };
+      byProd[key].qty += Number(l.qty || 0);
+      byProd[key].rev += Number(l.total || 0);
+      byProd[key].bills += 1;
+    });
+    const prodSorted = Object.keys(byProd).sort((a, b) => byProd[b].rev - byProd[a].rev);
+
+    // Expenses by category
+    const byCat = {};
+    expenses.forEach(e => {
+      const cat = e.category || 'OTHER';
+      byCat[cat] = (byCat[cat] || 0) + Number(e.amount || 0);
+    });
+    const catLabels = { LEAVES: '🍃 ใบ', COKE: '🥤 โค้ก', SYRUP_RED: '🧪 ยาแดง', SYRUP_BM: '🧪 ยา BM', BOTTLE: '🍾 ขวด', GAS: '🔥 แก๊ส', PLUM: '🫐 บ๊วย', OTHER: '📦 อื่นๆ', LABOR: '👷 ค่าแรง', RENT: '🏠 ค่าเช่า', UTILITY: '⚡ สาธารณูปโภค' };
+
+    // Previous period growth
+    const duration = (end || new Date()) - (start || new Date(0));
+    const prevStart = new Date((start || new Date()).getTime() - duration);
+    const prevEnd = new Date(start || new Date());
+    const prevStats = calcStats(getAllData().logs, getAllData().expenses, prevStart, prevEnd);
+    const growthRev = prevStats.revenue > 0 ? ((totalRev - prevStats.revenue) / prevStats.revenue) * 100 : (totalRev > 0 ? 100 : 0);
+
+    const periodTextMap = { today: 'วันนี้', yesterday: 'เมื่อวาน', '7days': '7 วันย้อนหลัง', thisWeek: 'สัปดาห์นี้', thisMonth: 'เดือนนี้', lastMonth: 'เดือนก่อน', '30days': '30 วัน', custom: customLabel || 'ช่วงที่เลือก' };
+    const periodText = periodTextMap[period] || period || customLabel || 'ช่วงที่เลือก';
+
+    // Build product rows for Flex
+    const productRows = prodSorted.slice(0, 8).map(name => {
+      const pr = byProd[name];
+      const share = totalRev > 0 ? ((pr.rev / totalRev) * 100).toFixed(1) : '0';
+      const emoji = pr.rt === 'RED' ? '🔴' : (pr.rt === 'BM' ? '🟡' : '⚪');
+      return {
+        type: 'box', layout: 'vertical', margin: 'sm',
+        contents: [
+          { type: 'box', layout: 'horizontal', contents: [
+            { type: 'text', text: emoji + ' ' + name, size: 'xs', color: '#ffffff', weight: 'bold', flex: 5, wrap: true },
+            { type: 'text', text: '฿' + Math.round(pr.rev).toLocaleString(), size: 'xs', color: '#10b981', align: 'end', flex: 3, weight: 'bold' }
+          ]},
+          { type: 'box', layout: 'horizontal', contents: [
+            { type: 'text', text: pr.qty + ' ขวด · ' + pr.bills + ' บิล · ' + share + '%', size: 'xxs', color: '#9ca3af', flex: 1 }
+          ], margin: 'xs' }
+        ]
+      };
+    });
+
+    // Expense rows
+    const expRows = Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]).slice(0, 5).map(cat => ({
+      type: 'box', layout: 'horizontal', margin: 'xs',
+      contents: [
+        { type: 'text', text: catLabels[cat] || cat, size: 'xs', color: '#9ca3af', flex: 4 },
+        { type: 'text', text: '฿' + Math.round(byCat[cat]).toLocaleString(), size: 'xs', color: '#f87171', align: 'end', flex: 3, weight: 'bold' }
+      ]
+    }));
+
+    // Recent tx (max 5)
+    const recentRows = salesLogs.slice(0, 5).map(l => {
+      const t = new Date(l.timestamp);
+      const timeStr = t.getDate() + '/' + (t.getMonth() + 1) + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+      const pay = l.paymentMethod === 'CASH' ? '💵' : '📱';
+      const emoji = l.recipeType === 'RED' ? '🔴' : (l.recipeType === 'BM' ? '🟡' : '⚪');
+      return {
+        type: 'box', layout: 'horizontal', margin: 'xs',
+        contents: [
+          { type: 'text', text: timeStr + ' ' + emoji + ' ' + l.qty + '×', size: 'xxs', color: '#9ca3af', flex: 5 },
+          { type: 'text', text: pay + ' ฿' + Math.round(l.total).toLocaleString(), size: 'xxs', color: '#6ee7b7', align: 'end', flex: 3 }
+        ]
+      };
+    });
+
+    const rangeStr = start ? (start.getDate() + '/' + (start.getMonth() + 1) + (duration > 90000000 ? ' → ' + new Date(end.getTime() - 86400000).getDate() + '/' + (new Date(end.getTime() - 86400000).getMonth() + 1) : '')) : '';
+
     const flexMessage = {
       type: 'flex',
-      altText: 'รายงานยอดขาย ' + periodText,
+      altText: 'รายงานเชิงลึก ' + periodText + ' · ฿' + Math.round(totalRev).toLocaleString(),
       contents: {
         type: 'bubble', size: 'giga',
         header: {
           type: 'box', layout: 'vertical',
           contents: [
-            { type: 'text', text: '📊 รายงาน ' + periodText, weight: 'bold', color: '#10b981', size: 'lg' },
-            { type: 'text', text: new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }), color: '#9ca3af', size: 'xs', margin: 'sm' }
+            { type: 'text', text: '📊 รายงานเชิงลึก · ' + periodText, weight: 'bold', color: '#10b981', size: 'lg' },
+            { type: 'text', text: rangeStr + ' · ' + new Date().toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }), color: '#9ca3af', size: 'xs', margin: 'sm' }
           ],
           backgroundColor: '#0a0c10', paddingAll: '16px'
         },
         body: {
           type: 'box', layout: 'vertical', spacing: 'md',
           contents: [
+            // Revenue highlight
             { type: 'box', layout: 'vertical', contents: [
-              { type: 'text', text: '💰 ยอดขายรวม', color: '#9ca3af', size: 'xs' },
-              { type: 'text', text: '฿' + totalRev.toLocaleString(), color: '#10b981', size: 'xxl', weight: 'bold' }
+              { type: 'text', text: '💰 รายได้รวม', color: '#9ca3af', size: 'xs' },
+              { type: 'text', text: '฿' + Math.round(totalRev).toLocaleString(), color: '#10b981', size: 'xxl', weight: 'bold' },
+              { type: 'text', text: (growthRev >= 0 ? '📈 +' : '📉 ') + growthRev.toFixed(1) + '% เทียบช่วงก่อน', color: growthRev >= 0 ? '#6ee7b7' : '#f87171', size: 'xs', margin: 'xs' }
             ], backgroundColor: '#0f1419', paddingAll: '12px', cornerRadius: '12px' },
-            { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [createStatBox('📦 ขวด', String(totalVol), '#3b82f6'), createStatBox('🧾 บิล', String(txCount), '#8b5cf6')] },
-            { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [createStatBox('🔴 ฝาแดง', redQty + ' ขวด', '#ef4444'), createStatBox('🟡 BM', bmQty + ' ขวด', '#f59e0b'), createStatBox('⚪ Original', origQty + ' ขวด', '#9ca3af')] },
-            { type: 'box', layout: 'vertical', contents: [
-              { type: 'box', layout: 'horizontal', contents: [{ type: 'text', text: 'รายได้', size: 'sm', color: '#9ca3af', flex: 3 }, { type: 'text', text: '฿' + totalRev.toLocaleString(), size: 'sm', color: '#10b981', align: 'end', flex: 4, weight: 'bold' }] },
-              { type: 'box', layout: 'horizontal', contents: [{ type: 'text', text: 'รายจ่าย', size: 'sm', color: '#9ca3af', flex: 3 }, { type: 'text', text: '฿' + totalExp.toLocaleString(), size: 'sm', color: '#ef4444', align: 'end', flex: 4, weight: 'bold' }], margin: 'sm' },
-              { type: 'box', layout: 'horizontal', contents: [{ type: 'text', text: 'กำไรสุทธิ', size: 'sm', color: '#ffffff', flex: 3, weight: 'bold' }, { type: 'text', text: '฿' + profit.toLocaleString(), size: 'md', color: profit >= 0 ? '#f59e0b' : '#ef4444', align: 'end', flex: 4, weight: 'bold' }], margin: 'sm' }
-            ], backgroundColor: '#0f1419', paddingAll: '12px', cornerRadius: '12px', margin: 'md' },
-            { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [createStatBox('💵 เงินสด', '฿' + cashRev.toLocaleString(), '#10b981'), createStatBox('📱 โอน', '฿' + transferRev.toLocaleString(), '#3b82f6')], margin: 'md' }
+
+            // KPI row 1
+            { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+              createStatBox('📦 ขวด', String(totalVol), '#3b82f6'),
+              createStatBox('🧾 บิล', String(txCount), '#8b5cf6'),
+              createStatBox('ATV', '฿' + Math.round(atv).toLocaleString(), '#06b6d4')
+            ]},
+
+            // KPI row 2
+            { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+              createStatBox('💵 กำไรสุทธิ', '฿' + Math.round(profit).toLocaleString(), profit >= 0 ? '#10b981' : '#ef4444'),
+              createStatBox('Margin', margin.toFixed(1) + '%', margin >= 20 ? '#10b981' : '#f59e0b'),
+              createStatBox('กำไรขั้นต้น', '฿' + Math.round(grossProfit).toLocaleString(), '#f59e0b')
+            ]},
+
+            // Recipe breakdown
+            { type: 'separator', margin: 'md' },
+            { type: 'text', text: '🛒 แยกตามสูตร', weight: 'bold', color: '#ffffff', size: 'sm' },
+            { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+              createStatBox('🔴 ฝาแดง', redQty + ' · ฿' + Math.round(redRev).toLocaleString(), '#ef4444'),
+              createStatBox('🟡 BM', bmQty + ' · ฿' + Math.round(bmRev).toLocaleString(), '#f59e0b'),
+              createStatBox('⚪ Original', origQty + ' · ฿' + Math.round(origRev).toLocaleString(), '#9ca3af')
+            ]},
+
+            // Payment
+            { type: 'text', text: '💳 วิธีชำระ', weight: 'bold', color: '#ffffff', size: 'sm', margin: 'md' },
+            { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+              createStatBox('💵 เงินสด', '฿' + Math.round(cashRev).toLocaleString() + (totalRev > 0 ? ' (' + Math.round(cashRev / totalRev * 100) + '%)' : ''), '#10b981'),
+              createStatBox('📱 โอน', '฿' + Math.round(transferRev).toLocaleString() + (totalRev > 0 ? ' (' + Math.round(transferRev / totalRev * 100) + '%)' : ''), '#3b82f6')
+            ]},
+
+            // Products
+            { type: 'separator', margin: 'md' },
+            { type: 'text', text: '📦 สินค้าที่ขาย (ทุกตัว)', weight: 'bold', color: '#ffffff', size: 'sm' },
+            ...(productRows.length > 0 ? productRows : [{ type: 'text', text: 'ไม่มีรายการขายในช่วงนี้', color: '#6b7280', size: 'xs', margin: 'sm' }]),
+
+            // Expenses
+            { type: 'separator', margin: 'md' },
+            { type: 'text', text: '💸 รายจ่าย · รวม ฿' + Math.round(totalExp).toLocaleString(), weight: 'bold', color: '#ffffff', size: 'sm' },
+            ...(expRows.length > 0 ? expRows : [{ type: 'text', text: 'ไม่มีรายจ่ายในช่วงนี้', color: '#6b7280', size: 'xs', margin: 'sm' }]),
+
+            // Recent
+            { type: 'separator', margin: 'md' },
+            { type: 'text', text: '🧾 รายการล่าสุด', weight: 'bold', color: '#ffffff', size: 'sm' },
+            ...(recentRows.length > 0 ? recentRows : [{ type: 'text', text: '-', color: '#6b7280', size: 'xs' }]),
+            ...(salesLogs.length > 5 ? [{ type: 'text', text: '... รวมทั้งหมด ' + salesLogs.length + ' บิล', color: '#6b7280', size: 'xxs', margin: 'sm' }] : []),
+
+            // Tip
+            { type: 'box', layout: 'vertical', margin: 'lg', contents: [
+              { type: 'text', text: '💡 พิมพ์ "เมื่อวาน" · "สัปดาห์นี้" · "เดือนนี้" · "เดือนก่อน"', color: '#6ee7b7', size: 'xxs', wrap: true },
+              { type: 'text', text: 'หรือ "15/11" · "ระหว่าง 1/11 - 15/11"', color: '#6ee7b7', size: 'xxs', wrap: true }
+            ], backgroundColor: '#064e3b33', paddingAll: '10px', cornerRadius: '8px' }
           ],
           paddingAll: '16px'
         },
@@ -3692,8 +3875,12 @@ function replySalesReport(replyToken, period) {
       }
     };
     replyFlex(replyToken, flexMessage);
-  } catch (err) { replyText(replyToken, '❌ เกิดข้อผิดพลาด: ' + err.toString()); }
+  } catch (err) {
+    console.error('replySalesReport error:', err);
+    replyText(replyToken, '❌ เกิดข้อผิดพลาด: ' + err.toString());
+  }
 }
+
 
 function replyProfitReport(replyToken) {
   try {
@@ -6674,7 +6861,8 @@ function replyUnknownCommand(replyToken, text) {
           { type: 'text', text: 'ข้อความ: "' + text + '"', size: 'xs', color: '#9ca3af', wrap: true },
           { type: 'separator', margin: 'md' },
           { type: 'text', text: 'ลองพิมพ์คำสั่งเหล่านี้:', size: 'sm', color: '#ffffff', weight: 'bold', margin: 'md' },
-          { type: 'text', text: '• สรุป · วันนี้ · แดชบอร์ด', size: 'xs', color: '#10b981', wrap: true, margin: 'sm' },
+          { type: 'text', text: '• สรุป · วันนี้ · เมื่อวาน · สัปดาห์นี้ · เดือนนี้', size: 'xs', color: '#10b981', wrap: true, margin: 'sm' },
+          { type: 'text', text: '• เดือนก่อน · 15/11 · ระหว่าง 1/11-15/11', size: 'xs', color: '#10b981', wrap: true, margin: 'sm' },
           { type: 'text', text: '• rfm · clv · churn · pnl', size: 'xs', color: '#3b82f6', wrap: true, margin: 'sm' },
           { type: 'text', text: '• abc · pareto · breakeven', size: 'xs', color: '#8b5cf6', wrap: true, margin: 'sm' },
           { type: 'text', text: '• ช่วยเหลือ (เมนูทั้งหมด)', size: 'xs', color: '#ec4899', wrap: true, margin: 'sm' }
