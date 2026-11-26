@@ -8,12 +8,17 @@
  *   - getStock() supports BOTH STOCK_CACHE (index) + STATE.stockCache (dashboard)
  *   - recordSale() uses updateStockCacheDelta for real-time stock updates
  *   - Fixed dispatch for all quick chips in UI
+ * ✅ NEW v1.1.0 DEEP PERIOD:
+ *   - Deep flexible period reports: วันนี้/เมื่อวาน/สัปดาห์นี้/เดือนนี้/เดือนก่อน
+ *   - Custom date (15/11, 15/11/2568) and range (ระหว่าง 1/11 - 15/11)
+ *   - Full product breakdown + expenses + gross/net profit + growth comparison
+ *   - Transaction list + payment split + category expenses
  * ============================================================================
  */
 (function () {
   'use strict';
 
-  const V = 'v1.0.2-PRODUCTION';
+  const V = 'v1.1.0-DEEP-PERIOD';
   const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
   const ALIAS = {
@@ -125,22 +130,78 @@
     };
   }
 
-  function getPeriodStats(period) {
+  function getPeriodStats(period, customStart, customEnd) {
     const d = getData();
     const now = new Date();
     let start, end = new Date(now.getTime() + 86400000);
-    switch (period) {
-      case 'today': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
-      case 'yesterday': start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); end = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
-      case '7days': start = new Date(now.getTime() - 7 * 86400000); break;
-      case 'thisMonth': start = new Date(now.getFullYear(), now.getMonth(), 1); break;
-      case 'lastMonth': start = new Date(now.getFullYear(), now.getMonth() - 1, 1); end = new Date(now.getFullYear(), now.getMonth(), 1); break;
-      default: start = new Date(0);
+    if (customStart && customEnd) {
+      start = new Date(customStart);
+      end = new Date(customEnd);
+      if (end.getTime() === start.getTime()) end = new Date(start.getTime() + 86400000);
+    } else {
+      switch (period) {
+        case 'today': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+        case 'yesterday': start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); end = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+        case '7days': start = new Date(now.getTime() - 7 * 86400000); break;
+        case 'thisWeek': {
+          const day = now.getDay();
+          const diff = day === 0 ? 6 : day - 1;
+          start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
+          start.setHours(0,0,0,0);
+          break;
+        }
+        case 'thisMonth': start = new Date(now.getFullYear(), now.getMonth(), 1); break;
+        case 'lastMonth': start = new Date(now.getFullYear(), now.getMonth() - 1, 1); end = new Date(now.getFullYear(), now.getMonth(), 1); break;
+        case '30days': start = new Date(now.getTime() - 30 * 86400000); break;
+        case '90days': start = new Date(now.getTime() - 90 * 86400000); break;
+        default: start = new Date(0);
+      }
     }
     const s = statsInRange(d.logs, d.expenses, start, end);
     s.start = start;
     s.end = end;
+    s.period = period;
     return s;
+  }
+
+  // Parse flexible period from text: วันนี้, เมื่อวาน, สัปดาห์นี้, เดือนนี้, เดือนก่อน, 15/11, 15/11/2568, ระหว่าง 1/11-15/11
+  function parsePeriodFromText(text) {
+    const t = String(text || '').toLowerCase().trim();
+    const now = new Date();
+    // Range: ระหว่าง X - Y หรือ จาก X ถึง Y
+    let m = t.match(/(?:ระหว่าง|จาก)\s*(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\s*(?:-|ถึง|ถึง)\s*(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/);
+    if (m) {
+      let y1 = m[3] ? Number(m[3]) : now.getFullYear();
+      let y2 = m[6] ? Number(m[6]) : now.getFullYear();
+      if (y1 < 100) y1 += y1 < 50 ? 2000 : 1900;
+      if (y2 < 100) y2 += y2 < 50 ? 2000 : 1900;
+      if (y1 > 2400) y1 -= 543;
+      if (y2 > 2400) y2 -= 543;
+      const start = new Date(y1, Number(m[2]) - 1, Number(m[1]));
+      const end = new Date(y2, Number(m[5]) - 1, Number(m[4]));
+      end.setDate(end.getDate() + 1);
+      return { period: 'custom', start, end, label: fmtShort(start) + ' - ' + fmtShort(new Date(end.getTime()-86400000)) };
+    }
+    // Single date: 15/11 or 15/11/2568 or 15-11-2025
+    m = t.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?$/);
+    if (m) {
+      let y = m[3] ? Number(m[3]) : now.getFullYear();
+      if (y < 100) y += y < 50 ? 2000 : 1900;
+      if (y > 2400) y -= 543;
+      const start = new Date(y, Number(m[2]) - 1, Number(m[1]));
+      const end = new Date(start.getTime() + 86400000);
+      return { period: 'custom', start, end, label: fmtDate(start) };
+    }
+    // Keywords
+    if (['วันนี้', 'today', 'ยอดวันนี้', 'สรุปวันนี้'].includes(t)) return { period: 'today', label: 'วันนี้' };
+    if (['เมื่อวาน', 'yesterday', 'ยอดเมื่อวาน', 'สรุปเมื่อวาน'].includes(t)) return { period: 'yesterday', label: 'เมื่อวาน' };
+    if (['สัปดาห์นี้', 'thisweek', 'this week', 'สัปดาห์', 'week'].includes(t)) return { period: 'thisWeek', label: 'สัปดาห์นี้' };
+    if (['7วัน', '7days', '7 วัน', 'เจ็ดวัน'].includes(t)) return { period: '7days', label: '7 วันย้อนหลัง' };
+    if (['เดือนนี้', 'thismonth', 'this month', 'month', 'เดือน'].includes(t)) return { period: 'thisMonth', label: 'เดือนนี้' };
+    if (['เดือนก่อน', 'lastmonth', 'last month', 'เดือนก่อนหน้า'].includes(t)) return { period: 'lastMonth', label: 'เดือนก่อน' };
+    if (['30วัน', '30days', '30 วัน'].includes(t)) return { period: '30days', label: '30 วันย้อนหลัง' };
+    if (['90วัน', '90days', '90 วัน'].includes(t)) return { period: '90days', label: '90 วันย้อนหลัง' };
+    return null;
   }
 
   // ============ SALE PARSING ============
@@ -293,7 +354,11 @@
         <div class="text-gray-400">• วันนี้ ฝาแดง14 BM16 T4</div>
         <div class="text-gray-400">• พรุ่งนี้ A14 BM16 T4</div>
         <div class="text-gray-400">• 15/10/26 A14 BM16 T4</div>
-        <div class="text-amber-400 font-bold mt-2">📊 รายงาน</div>
+        <div class="text-amber-400 font-bold mt-2">📊 รายงานเชิงลึก (ยืดหยุ่น)</div>
+        <div class="text-gray-400">• วันนี้ · เมื่อวาน · สัปดาห์นี้ · เดือนนี้ · เดือนก่อน</div>
+        <div class="text-gray-400">• 7วัน · 30วัน · 90วัน</div>
+        <div class="text-gray-400">• 15/11 หรือ 15/11/2568 (ดูวันนั้น)</div>
+        <div class="text-gray-400">• ระหว่าง 1/11 - 15/11 (ช่วงวันที่)</div>
         <div class="text-gray-400">• รายงานวันนี้ / รายงานสัปดาห์ / รายงานเดือน</div>
         <div class="text-cyan-400 font-bold mt-2">🎯 Advanced Analytics</div>
         <div class="text-gray-400">• ประสิทธิภาพ · ตัวชี้วัดธุรกิจ · วิเคราะห์เชิงลึก</div>
@@ -477,26 +542,138 @@
   }
 
   // ============ SALES REPORT ============
-  function cmdSalesReport(period) {
-    const p = getPeriodStats(period);
+  function cmdSalesReport(period, customStart, customEnd, customLabel) {
+    const p = getPeriodStats(period, customStart, customEnd);
     const d = getData();
-    const sales = d.logs.filter(l => l.type === 'OUT' && new Date(l.timestamp) >= p.start && new Date(l.timestamp) < p.end);
-    const red = sales.filter(l => l.recipeType === 'RED').reduce((s, l) => s + Number(l.qty), 0);
-    const bm = sales.filter(l => l.recipeType === 'BM').reduce((s, l) => s + Number(l.qty), 0);
-    const orig = sales.filter(l => l.recipeType === 'ORIGINAL').reduce((s, l) => s + Number(l.qty), 0);
-    const cashRev = sales.filter(l => l.paymentMethod === 'CASH').reduce((s, l) => s + Number(l.total), 0);
+    const sales = d.logs.filter(l => l.type === 'OUT' && new Date(l.timestamp) >= p.start && new Date(l.timestamp) < p.end)
+      .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    const expenses = d.expenses.filter(e => new Date(e.timestamp) >= p.start && new Date(e.timestamp) < p.end);
+    const red = sales.filter(l => l.recipeType === 'RED').reduce((s, l) => s + Number(l.qty || 0), 0);
+    const bm = sales.filter(l => l.recipeType === 'BM').reduce((s, l) => s + Number(l.qty || 0), 0);
+    const orig = sales.filter(l => l.recipeType === 'ORIGINAL').reduce((s, l) => s + Number(l.qty || 0), 0);
+    const cashRev = sales.filter(l => l.paymentMethod === 'CASH').reduce((s, l) => s + Number(l.total || 0), 0);
     const transRev = p.rev - cashRev;
-    const periodText = { today: 'วันนี้', yesterday: 'เมื่อวาน', '7days': '7 วัน', thisMonth: 'เดือนนี้' }[period] || period;
-    return `<h4>📊 รายงาน ${periodText}</h4>
-      ${kv('💰 รายได้', money(p.rev), '#10b981')}
-      ${kv('📦 ปริมาณ', num(p.vol) + ' ขวด')}
-      ${kv('🧾 บิล', num(p.bills))}
-      ${kv('🔴 ฝาแดง', num(red) + ' ขวด', '#ef4444')}
-      ${kv('🟡 BM', num(bm) + ' ขวด', '#f59e0b')}
-      ${kv('⚪ Original', num(orig) + ' ขวด', '#9ca3af')}
-      ${kv('💵 เงินสด', money(cashRev), '#10b981')}
-      ${kv('📱 โอน', money(transRev), '#3b82f6')}
-      ${kv('💵 กำไร', money(p.rev - p.exp), p.rev - p.exp >= 0 ? '#f59e0b' : '#ef4444')}`;
+
+    // Gross profit from unit cost
+    let grossProfit = 0;
+    sales.forEach(l => {
+      const cost = getUnitCost(l.recipeType);
+      grossProfit += (Number(l.unitPrice || l.total / (l.qty || 1)) - cost) * Number(l.qty || 0);
+    });
+    const netProfit = p.rev - p.exp;
+    const margin = p.rev > 0 ? ((p.rev - p.exp) / p.rev) * 100 : 0;
+    const atv = p.bills > 0 ? p.rev / p.bills : 0;
+
+    // Product breakdown
+    const byProd = {};
+    sales.forEach(l => {
+      const key = l.productName || l.recipeType || 'ไม่ระบุ';
+      if (!byProd[key]) byProd[key] = { qty: 0, rev: 0, rt: l.recipeType, bills: 0 };
+      byProd[key].qty += Number(l.qty || 0);
+      byProd[key].rev += Number(l.total || 0);
+      byProd[key].bills += 1;
+    });
+    const prodSorted = Object.keys(byProd).sort((a, b) => byProd[b].rev - byProd[a].rev);
+
+    // Expense by category
+    const byCat = {};
+    expenses.forEach(e => {
+      const cat = e.category || 'OTHER';
+      byCat[cat] = (byCat[cat] || 0) + Number(e.amount || 0);
+    });
+    const catLabels = { LEAVES: '🍃 ใบ', COKE: '🥤 โค้ก', SYRUP_RED: '🧪 ยาแดง', SYRUP_BM: '🧪 ยา BM', BOTTLE: '🍾 ขวด', GAS: '🔥 แก๊ส', PLUM: '🫐 บ๊วย', OTHER: '📦 อื่นๆ', LABOR: '👷 ค่าแรง', RENT: '🏠 ค่าเช่า', UTILITY: '⚡ สาธารณูปโภค' };
+
+    // Previous period comparison
+    const duration = p.end - p.start;
+    const prevStart = new Date(p.start.getTime() - duration);
+    const prevEnd = new Date(p.start);
+    const prev = statsInRange(d.logs, d.expenses, prevStart, prevEnd);
+    const growthRev = prev.rev > 0 ? ((p.rev - prev.rev) / prev.rev) * 100 : (p.rev > 0 ? 100 : 0);
+
+    const periodText = customLabel || { today: 'วันนี้', yesterday: 'เมื่อวาน', '7days': '7 วันย้อนหลัง', thisWeek: 'สัปดาห์นี้', thisMonth: 'เดือนนี้', lastMonth: 'เดือนก่อน', '30days': '30 วัน', '90days': '90 วัน' }[period] || period;
+    const rangeText = fmtShort(p.start) + (duration > 86400000 ? ' → ' + fmtShort(new Date(p.end.getTime() - 86400000)) : '');
+
+    let html = `<h4>📊 รายงานเชิงลึก · ${periodText}</h4>
+      <div class="text-xs text-gray-400 mb-2">${rangeText} · อัปเดตเรียลไทม์</div>
+      ${section('💰 สรุปยอดขาย')}
+      ${kv('รายได้รวม', money(p.rev), '#10b981')}
+      ${kv('ปริมาณขาย', num(p.vol) + ' ขวด', '#3b82f6')}
+      ${kv('จำนวนบิล', num(p.bills) + ' บิล', '#8b5cf6')}
+      ${kv('ATV (เฉลี่ย/บิล)', money(atv), '#06b6d4')}
+      ${kv('กำไรขั้นต้น (ประมาณ)', money(grossProfit), grossProfit >= 0 ? '#f59e0b' : '#ef4444')}
+      ${kv('รายจ่าย', money(p.exp), '#ef4444')}
+      ${kv('กำไรสุทธิ', money(netProfit), netProfit >= 0 ? '#10b981' : '#ef4444')}
+      ${kv('Margin', margin.toFixed(1) + '%', margin >= 20 ? '#10b981' : margin >= 0 ? '#f59e0b' : '#ef4444')}
+      ${section('📈 เทียบช่วงก่อนหน้า')}
+      ${kv('รายได้ช่วงก่อน', money(prev.rev))}
+      ${kv('เติบโต', (growthRev >= 0 ? '📈 +' : '📉 ') + growthRev.toFixed(1) + '%', growthRev >= 0 ? '#10b981' : '#ef4444')}
+      ${section('🛒 แยกตามสูตร')}
+      ${kv('🔴 ฝาแดง', num(red) + ' ขวด · ' + money(sales.filter(l => l.recipeType === 'RED').reduce((s, l) => s + Number(l.total || 0), 0)), '#ef4444')}
+      ${kv('🟡 BM', num(bm) + ' ขวด · ' + money(sales.filter(l => l.recipeType === 'BM').reduce((s, l) => s + Number(l.total || 0), 0)), '#f59e0b')}
+      ${kv('⚪ Original', num(orig) + ' ขวด · ' + money(sales.filter(l => l.recipeType === 'ORIGINAL').reduce((s, l) => s + Number(l.total || 0), 0)), '#9ca3af')}
+      ${section('💳 วิธีชำระเงิน')}
+      ${kv('💵 เงินสด', money(cashRev) + (p.rev > 0 ? ' (' + ((cashRev / p.rev) * 100).toFixed(0) + '%)' : ''), '#10b981')}
+      ${kv('📱 โอน', money(transRev) + (p.rev > 0 ? ' (' + ((transRev / p.rev) * 100).toFixed(0) + '%)' : ''), '#3b82f6')}`;
+
+    if (prodSorted.length > 0) {
+      html += `${section('📦 สินค้าที่ขาย (ทุกตัว)')}`;
+      prodSorted.forEach((name, i) => {
+        const pr = byProd[name];
+        const info = getRecipeInfo(pr.rt);
+        const share = p.rev > 0 ? (pr.rev / p.rev) * 100 : 0;
+        const unitCost = getUnitCost(pr.rt);
+        const unitPrice = pr.qty > 0 ? pr.rev / pr.qty : 0;
+        const prodProfit = (unitPrice - unitCost) * pr.qty;
+        html += `<div class="mt-1.5 p-2 bg-black/30 rounded border border-white/5">
+          <div class="flex justify-between text-xs mb-0.5"><span class="font-bold text-white">${info.emoji} ${esc(name)}</span><span class="text-emerald-400 font-bold">${money(pr.rev)}</span></div>
+          ${bar(share, info.color)}
+          <div class="grid grid-cols-2 gap-x-2 text-[10px] mt-1 text-gray-400">
+            <div>จำนวน: <span class="text-white">${num(pr.qty)} ขวด</span></div>
+            <div>บิล: <span class="text-white">${pr.bills}</span></div>
+            <div>ส่วนแบ่ง: <span class="text-amber-400">${share.toFixed(1)}%</span></div>
+            <div>กำไรโดยประมาณ: <span style="color:${prodProfit >= 0 ? '#10b981' : '#ef4444'}">${money(prodProfit)}</span></div>
+          </div>
+        </div>`;
+      });
+    } else {
+      html += `${section('📦 สินค้าที่ขาย')}<div class="text-xs text-gray-500 py-2">ไม่มีรายการขายในช่วงนี้</div>`;
+    }
+
+    if (expenses.length > 0) {
+      html += `${section('💸 รายจ่ายในช่วงนี้')}`;
+      html += kv('รวมรายจ่าย', money(p.exp), '#ef4444');
+      Object.keys(byCat).sort((a, b) => byCat[b] - byCat[a]).forEach(cat => {
+        const pct = p.exp > 0 ? (byCat[cat] / p.exp) * 100 : 0;
+        html += `<div class="mb-1">${kv(catLabels[cat] || cat, money(byCat[cat]))}${bar(pct, '#ef4444')}</div>`;
+      });
+      // List individual expenses (max 8)
+      const expSorted = expenses.slice().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 8);
+      html += `<div class="text-[10px] text-gray-500 mt-2 mb-1">รายการล่าสุด:</div>`;
+      expSorted.forEach(e => {
+        const t = new Date(e.timestamp);
+        const timeStr = t.getDate() + '/' + (t.getMonth() + 1) + ' ' + t.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        html += kv(timeStr + ' · ' + (catLabels[e.category] || e.category || 'อื่นๆ') + (e.description ? ' · ' + esc(e.description).slice(0, 20) : ''), money(e.amount), '#f87171');
+      });
+      if (expenses.length > 8) html += `<div class="text-[10px] text-gray-500">... และอีก ${expenses.length - 8} รายการ</div>`;
+    } else {
+      html += `${section('💸 รายจ่าย')}<div class="text-xs text-gray-500 py-1">ไม่มีรายจ่ายในช่วงนี้</div>`;
+    }
+
+    // Recent transactions (max 10)
+    if (sales.length > 0) {
+      html += `${section('🧾 รายการขายล่าสุด (สูงสุด 10)')}`;
+      sales.slice(0, 10).forEach(l => {
+        const t = new Date(l.timestamp);
+        const timeStr = t.getDate() + '/' + (t.getMonth() + 1) + ' ' + t.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        const pay = l.paymentMethod === 'CASH' ? '💵' : '📱';
+        const info = getRecipeInfo(l.recipeType);
+        html += kv(`${timeStr} ${info.emoji} ${num(l.qty)}×${money(l.unitPrice || 0).replace('฿','')} ${pay}`, money(l.total), '#6ee7b7');
+      });
+      if (sales.length > 10) html += `<div class="text-[10px] text-gray-500 mt-1">... รวมทั้งหมด ${sales.length} บิล</div>`;
+    }
+
+    html += `<div class="mt-3 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded text-[10px] text-emerald-300">💡 พิมพ์ "เมื่อวาน" · "สัปดาห์นี้" · "เดือนนี้" · "เดือนก่อน" · "15/11" · "ระหว่าง 1/11 - 15/11" เพื่อดูช่วงอื่น</div>`;
+    return html;
   }
 
   // ============ PROFIT ============
@@ -1389,11 +1566,13 @@
       catch (e) { return `<div class="text-red-400">❌ บันทึกไม่สำเร็จ: ${esc(e.message)}</div>`; }
     }
 
-    // Date-like → help
-    if (/^(วันนี้|พรุ่งนี้|เมื่อวาน|\d{1,2}[\/\-]\d{1,2})/.test(t)) {
+    // Date-like that is NOT a sale command → try period report first (handled later by parsePeriodFromText)
+    // Keep sale parse priority above; only show sale help if it looks like incomplete sale
+    if (/^(วันนี้|พรุ่งนี้|เมื่อวาน)\s+\S+/.test(t) && !parseSaleCommand(raw)) {
       return `<div class="text-amber-400">❓ ไม่เข้าใจรายการขาย</div>
         <div class="text-xs text-gray-400 mt-2">รูปแบบ: วันนี้ ฝาแดง14 BM16 T4</div>
-        <div class="text-xs text-gray-400">นามแฝง: 🔴 A/a · 🟡 BM/b · ⚪ T/t</div>`;
+        <div class="text-xs text-gray-400">นามแฝง: 🔴 A/a · 🟡 BM/b · ⚪ T/t</div>
+        <div class="text-xs text-gray-400 mt-1">หรือพิมพ์แค่ "เมื่อวาน" เพื่อดูรายงานเชิงลึก</div>`;
     }
 
     // ====== HELP ======
@@ -1411,11 +1590,19 @@
     if (['รายงานสัปดาห์', 'รายงานสัปดาห์นี้', 'รายงานรายสัปดาห์', 'weekly', 'weeklyreport', 'weekly report'].includes(t)) return cmdWeeklyReport();
     if (['รายงานเดือน', 'รายงานเดือนนี้', 'รายงานรายเดือน', 'monthly', 'monthlyreport', 'monthly report'].includes(t)) return cmdMonthlyReport();
 
-    // ====== PERIODS ======
-    if (['วันนี้', 'today'].includes(t)) return cmdSalesReport('today');
-    if (['เมื่อวาน', 'yesterday'].includes(t)) return cmdSalesReport('yesterday');
-    if (['7วัน', '7days'].includes(t)) return cmdSalesReport('7days');
-    if (['เดือนนี้', 'month', 'thismonth'].includes(t)) return cmdSalesReport('thisMonth');
+    // ====== PERIODS (Deep Flexible Report) ======
+    const periodParsed = parsePeriodFromText(raw);
+    if (periodParsed) {
+      return cmdSalesReport(periodParsed.period, periodParsed.start, periodParsed.end, periodParsed.label);
+    }
+    if (['วันนี้', 'today', 'ยอดวันนี้', 'สรุปวันนี้'].includes(t)) return cmdSalesReport('today');
+    if (['เมื่อวาน', 'yesterday', 'ยอดเมื่อวาน', 'สรุปเมื่อวาน'].includes(t)) return cmdSalesReport('yesterday');
+    if (['สัปดาห์นี้', 'thisweek', 'this week', 'สัปดาห์', 'week'].includes(t)) return cmdSalesReport('thisWeek');
+    if (['7วัน', '7days', '7 วัน'].includes(t)) return cmdSalesReport('7days');
+    if (['เดือนนี้', 'month', 'thismonth', 'this month'].includes(t)) return cmdSalesReport('thisMonth');
+    if (['เดือนก่อน', 'lastmonth', 'last month', 'เดือนก่อนหน้า'].includes(t)) return cmdSalesReport('lastMonth');
+    if (['30วัน', '30days'].includes(t)) return cmdSalesReport('30days');
+    if (['90วัน', '90days'].includes(t)) return cmdSalesReport('90days');
 
     // ====== FINANCE ======
     if (['กำไร', 'profit', 'ขาดทุน'].includes(t)) return cmdProfit();
