@@ -8,14 +8,15 @@
  *   - CDN: Stale-While-Revalidate
  * ============================================================================
  */
-const VERSION = 'kratom-pos-v16.0.3';
+const VERSION = 'kratom-pos-v16.0.3-analytics';
 const CACHE_NAME = VERSION;
-const RUNTIME_CACHE = 'kratom-runtime-v16.0.3';
+const RUNTIME_CACHE = 'kratom-runtime-v16.0.3-analytics';
 
 const APP_SHELL = [
   './',
   './index.html',
   './dashboard.html',
+  './analytics.html',
   './web-console.js',
   './manifest.json'
 ];

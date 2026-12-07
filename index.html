@@ -520,52 +520,12 @@ label{letter-spacing:0.02em;font-weight:500}
 <div class="glass-card p-4 border-l-4 border-l-amber-500"><span class="text-xs text-gray-500 block">ขายดี Top 1</span><span id="paTop1" class="text-sm font-black text-amber-400 block truncate">-</span><span id="paTop1Qty" class="text-[10px] text-gray-500 block">-</span></div>
 <div class="glass-card p-4 border-l-4 border-l-red-500"><span class="text-xs text-gray-500 block">ไม่มีสต๊อก</span><span id="paOutOfStock" class="text-2xl font-black text-red-400">0</span><span class="text-[10px] text-gray-500 block">รายการ</span></div>
 </div>
-<div class="glass p-4 space-y-3">
-  <div class="flex flex-wrap items-center gap-1.5">
-    <span class="text-xs text-gray-500 font-medium px-1">ช่วงเวลา:</span>
-    <button class="filter-chip" data-pa-period="today" onclick="setPAPeriod('today', this)">วันนี้</button>
-    <button class="filter-chip" data-pa-period="yesterday" onclick="setPAPeriod('yesterday', this)">เมื่อวาน</button>
-    <button class="filter-chip" data-pa-period="thisWeek" onclick="setPAPeriod('thisWeek', this)">สัปดาห์นี้</button>
-    <button class="filter-chip active" data-pa-period="30" onclick="setPAPeriod('30', this)">30 วัน</button>
-    <button class="filter-chip" data-pa-period="thisMonth" onclick="setPAPeriod('thisMonth', this)">เดือนนี้</button>
-    <button class="filter-chip" data-pa-period="lastMonth" onclick="setPAPeriod('lastMonth', this)">เดือนก่อน</button>
-    <button class="filter-chip" data-pa-period="7" onclick="setPAPeriod('7', this)">7 วัน</button>
-    <button class="filter-chip" data-pa-period="90" onclick="setPAPeriod('90', this)">90 วัน</button>
-    <button class="filter-chip" data-pa-period="0" onclick="setPAPeriod('0', this)">ทั้งหมด</button>
-  </div>
-  <div class="flex flex-wrap items-center gap-2">
-    <span class="text-xs text-gray-500 font-medium px-1">กำหนดเอง (วัน/เดือน/ปี):</span>
-    <input type="date" id="paFromDate" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-    <span class="text-xs text-gray-500">ถึง</span>
-    <input type="date" id="paToDate" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-    <button onclick="setPAPeriod('custom')" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs px-3 py-1.5 rounded-lg border border-emerald-500/30 font-semibold"><i class="fa-solid fa-filter"></i> กรอง</button>
-  </div>
-  <div class="flex flex-wrap items-center gap-3">
-    <div class="flex items-center gap-2"><label class="text-xs text-gray-400">เรียง:</label>
-      <select id="paSortBy" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-        <option value="revenue">รายได้</option><option value="volume">ปริมาณ</option><option value="profit">กำไร</option>
-        <option value="margin">Margin</option><option value="stock">สต๊อก</option><option value="velocity">ความเร็วขาย</option><option value="name">ชื่อ</option>
-      </select>
-    </div>
-    <select id="paSortOrder" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-      <option value="desc">มาก→น้อย</option><option value="asc">น้อย→มาก</option>
-    </select>
-    <div class="flex items-center gap-2"><label class="text-xs text-gray-400">สูตร:</label>
-      <select id="paRecipe" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-        <option value="ALL">ทั้งหมด</option><option value="RED">🔴 ฝาแดง</option><option value="BM">🟡 BM</option><option value="ORIGINAL">⚪ Original</option>
-      </select>
-    </div>
-    <div class="flex items-center gap-2"><label class="text-xs text-gray-400">สินค้า:</label>
-      <select id="paProductFilter" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-        <option value="ALL">ทุกสินค้า</option>
-      </select>
-    </div>
-    <div class="ml-auto flex items-center gap-2">
-      <button onclick="renderProductAnalysis()" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs px-3 py-1.5 rounded-lg border border-emerald-500/30 font-semibold" title="รีเฟรชเรียลไทม์"><i class="fa-solid fa-arrows-rotate"></i> รีเฟรช</button>
-      <button onclick="togglePAView()" class="bg-white/5 hover:bg-white/10 text-gray-300 text-xs px-3 py-1.5 rounded-lg border border-white/8 font-semibold"><i class="fa-solid fa-table" id="paViewIcon"></i> <span id="paViewText">ตาราง</span></button>
-    </div>
-  </div>
-  <input type="hidden" id="paPeriod" value="30">
+<div class="glass p-4 flex flex-wrap items-center gap-3">
+<div class="flex items-center gap-2"><label class="text-xs text-gray-400">เรียง:</label><select id="paSortBy" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white"><option value="revenue">รายได้</option><option value="volume">ปริมาณ</option><option value="profit">กำไร</option><option value="margin">Margin</option><option value="stock">สต๊อก</option><option value="velocity">ความเร็วขาย</option><option value="name">ชื่อ</option></select></div>
+<select id="paSortOrder" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white"><option value="desc">มาก→น้อย</option><option value="asc">น้อย→มาก</option></select>
+<div class="flex items-center gap-2"><label class="text-xs text-gray-400">ช่วง:</label><select id="paPeriod" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white"><option value="7">7 วัน</option><option value="30" selected>30 วัน</option><option value="90">90 วัน</option><option value="0">ทั้งหมด</option></select></div>
+<div class="flex items-center gap-2"><label class="text-xs text-gray-400">สูตร:</label><select id="paRecipe" onchange="renderProductAnalysis()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white"><option value="ALL">ทั้งหมด</option><option value="RED">🔴 ฝาแดง</option><option value="BM">🟡 BM</option><option value="ORIGINAL">⚪ Original</option></select></div>
+<div class="ml-auto"><button onclick="togglePAView()" class="bg-white/5 hover:bg-white/10 text-gray-300 text-xs px-3 py-1.5 rounded-lg border border-white/8 font-semibold"><i class="fa-solid fa-table" id="paViewIcon"></i> <span id="paViewText">ตาราง</span></button></div>
 </div>
 <div id="paCardView" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
 <div id="paTableView" class="glass p-4 hidden overflow-x-auto custom-scrollbar">
@@ -582,34 +542,6 @@ label{letter-spacing:0.02em;font-weight:500}
 <div class="glass p-5 space-y-3"><h3 class="font-bold text-sm text-gray-300">🥧 สัดส่วนรายได้</h3><div class="relative h-80 w-full flex items-center justify-center"><canvas id="paChartShare"></canvas></div></div>
 <div class="glass p-5 space-y-3"><h3 class="font-bold text-sm text-gray-300">💵 เปรียบเทียบกำไร</h3><div class="relative h-80 w-full"><canvas id="paChartProfit"></canvas></div></div>
 </div>
-<!-- Weekday Sales Matrix for All Products -->
-<div class="glass p-6 space-y-4">
-  <div class="flex items-center justify-between border-b border-white/5 pb-3">
-    <h3 class="font-bold text-white flex items-center gap-2"><i class="fa-solid fa-calendar-week text-emerald-400"></i> ตารางยอดขายรายวัน จันทร์–อาทิตย์ (สินค้าทุกตัว)</h3>
-    <span class="text-xs text-gray-500" id="paWeekdayRangeLabel">ตามช่วงที่เลือก</span>
-  </div>
-  <div class="overflow-x-auto custom-scrollbar">
-    <table class="w-full text-left text-xs text-gray-300 min-w-[700px]">
-      <thead class="bg-white/5 text-gray-400 uppercase font-semibold sticky top-0">
-        <tr>
-          <th class="p-3 text-left">สินค้า</th>
-          <th class="p-2 text-center">จ</th>
-          <th class="p-2 text-center">อ</th>
-          <th class="p-2 text-center">พ</th>
-          <th class="p-2 text-center">พฤ</th>
-          <th class="p-2 text-center">ศ</th>
-          <th class="p-2 text-center">ส</th>
-          <th class="p-2 text-center">อา</th>
-          <th class="p-3 text-right">รวม</th>
-          <th class="p-3 text-right">เฉลี่ย/วัน</th>
-        </tr>
-      </thead>
-      <tbody id="paWeekdayMatrixBody" class="divide-y divide-white/5"></tbody>
-    </table>
-  </div>
-  <p class="text-[10px] text-gray-500">ตัวเลข = จำนวนขวดที่ขายในวันนั้น · สีเขียวเข้ม = วันขายดี · คลิกสินค้าเพื่อดูรายละเอียด</p>
-</div>
-
 <div class="glass p-6 space-y-4">
 <h3 class="font-bold text-white flex items-center gap-2 border-b border-white/5 pb-3"><i class="fa-solid fa-microscope text-cyan-400"></i> การวิเคราะห์เชิงลึก</h3>
 <div id="paDeepInsights" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -924,7 +856,7 @@ label{letter-spacing:0.02em;font-weight:500}
 
 <!-- MAIN SCRIPT -->
 <script>
-const APP_VERSION='v16.0.3-PRODUCT-STATS';
+const APP_VERSION='v16.0.2-PRODUCTION';
 const STATE={
 apiUrl:localStorage.getItem('kratom_pos_apiUrl')||'',
 logs:[],expenses:[],
@@ -946,7 +878,7 @@ shopName:'ท่อมกันเอง ส.สามสี',shopAddress:'',sho
 cart:[],posPaymentMethod:'CASH',
 analyticsFilter:{period:'today',fromDate:'',toDate:'',productId:'ALL',recipeType:'ALL',paymentMethod:'ALL'},
 charts:{trend:null,recipe:null,exp:null,paVolume:null,paRevenue:null,paShare:null,paProfit:null},
-syncInterval:null,isOnline:false,isSyncing:false,paView:'card',paPeriod:'30',
+syncInterval:null,isOnline:false,isSyncing:false,paView:'card',
 historyLimit:10,expenseLimit:10,manualLimit:10
 };
 
@@ -2372,106 +2304,20 @@ function togglePAView(){
   else{cv.classList.add('hidden');tv.classList.remove('hidden');ic.className='fa-solid fa-th-large';tx.innerText='การ์ด';}
 }
 
-// v16.0.3 — Enhanced period filter for Product Analysis
-function setPAPeriod(period, el) {
-  STATE.paPeriod = period || '30';
-  const hidden = document.getElementById('paPeriod');
-  if (hidden) hidden.value = period;
-  document.querySelectorAll('[data-pa-period]').forEach(function(b){ b.classList.remove('active'); });
-  if (el) el.classList.add('active');
-  else {
-    const btn = document.querySelector('[data-pa-period="' + period + '"]');
-    if (btn) btn.classList.add('active');
-  }
-  if (period === 'custom') {
-    // keep date inputs
-  } else {
-    const fromEl = document.getElementById('paFromDate');
-    const toEl = document.getElementById('paToDate');
-    if (fromEl) fromEl.value = '';
-    if (toEl) toEl.value = '';
-  }
-  renderProductAnalysis();
-}
-
-function getPADateRange() {
-  const period = (document.getElementById('paPeriod') || {}).value || STATE.paPeriod || '30';
-  const now = new Date();
-  let start, end = new Date(now.getTime() + 86400000);
-  if (period === 'custom') {
-    const from = document.getElementById('paFromDate') ? document.getElementById('paFromDate').value : '';
-    const to = document.getElementById('paToDate') ? document.getElementById('paToDate').value : '';
-    if (from) start = new Date(from);
-    else start = new Date(now.getTime() - 30 * 86400000);
-    if (to) end = new Date(new Date(to).getTime() + 86400000);
-  } else if (period === 'today') {
-    start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  } else if (period === 'yesterday') {
-    start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  } else if (period === 'thisWeek') {
-    const d = now.getDay();
-    const diff = d === 0 ? 6 : d - 1;
-    start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
-    start.setHours(0,0,0,0);
-  } else if (period === 'thisMonth') {
-    start = new Date(now.getFullYear(), now.getMonth(), 1);
-  } else if (period === 'lastMonth') {
-    start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    end = new Date(now.getFullYear(), now.getMonth(), 1);
-  } else if (period === '0' || period === 0) {
-    start = new Date(0);
-  } else {
-    const days = Number(period) || 30;
-    start = new Date(now.getTime() - days * 86400000);
-  }
-  return { start: start, end: end, period: period };
-}
-
 async function renderProductAnalysis(){
   try{
     await loadStockBalances(true);
     const products=STATE.products||[];
     if(products.length===0){const cv=document.getElementById('paCardView');if(cv)cv.innerHTML='<div class="text-center py-12 text-gray-500 col-span-full"><i class="fa-solid fa-box-open text-4xl mb-3 opacity-30"></i><p>ยังไม่มีสินค้า</p></div>';return;}
-    
-    // Populate product filter dropdown once
-    const pf = document.getElementById('paProductFilter');
-    if (pf && pf.options.length <= 1) {
-      products.forEach(function(p) {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = p.name;
-        pf.appendChild(opt);
-      });
-    }
-    
-    const range = getPADateRange();
-    const startDate = range.start;
-    const endDate = range.end;
+    const period=Number((document.getElementById('paPeriod')||{}).value)||30;
     const recipeFilter=(document.getElementById('paRecipe')||{}).value||'ALL';
-    const productFilter=(document.getElementById('paProductFilter')||{}).value||'ALL';
-    
-    const recentSales=STATE.logs.filter(function(l){
-      if (l.type !== 'OUT') return false;
-      const t = new Date(l.timestamp);
-      return t >= startDate && t < endDate;
-    });
+    const now=new Date();
+    const startDate=period===0?new Date(0):new Date(now.getTime()-period*24*60*60*1000);
+    const recentSales=STATE.logs.filter(function(l){return l.type==='OUT'&&new Date(l.timestamp)>=startDate;});
     const totalRev=recentSales.reduce(function(s,l){return s+Number(l.total||0);},0);
     const totalVol=recentSales.reduce(function(s,l){return s+Number(l.qty||0);},0);
     let filteredProducts=products;
     if(recipeFilter!=='ALL')filteredProducts=products.filter(function(p){return p.recipeType===recipeFilter;});
-    if(productFilter!=='ALL')filteredProducts=filteredProducts.filter(function(p){return p.id===productFilter;});
-    
-    const daysInRange = Math.max(1, Math.ceil((endDate - startDate) / 86400000));
-    
-    // Update range label
-    const rangeLabel = document.getElementById('paWeekdayRangeLabel');
-    if (rangeLabel) {
-      const fromStr = startDate.getDate() + '/' + (startDate.getMonth()+1) + '/' + (startDate.getFullYear()+543);
-      const toStr = new Date(endDate.getTime()-86400000).getDate() + '/' + (new Date(endDate.getTime()-86400000).getMonth()+1) + '/' + (new Date(endDate.getTime()-86400000).getFullYear()+543);
-      rangeLabel.textContent = fromStr + ' – ' + toStr + ' (' + daysInRange + ' วัน)';
-    }
-    
     const stats=filteredProducts.map(function(p){
       const sales=recentSales.filter(function(l){return l.productName===p.name;});
       const vol=sales.reduce(function(s,l){return s+Number(l.qty||0);},0);
@@ -2484,7 +2330,7 @@ async function renderProductAnalysis(){
       const profit=vol*unitProfit;
       const share=totalVol>0?(vol/totalVol)*100:0;
       const revShare=totalRev>0?(rev/totalRev)*100:0;
-      const daysCount=daysInRange;
+      const daysCount=period===0?30:period;
       const avgPerDay=vol/daysCount;
       const revenuePerDay=rev/daysCount;
       const daysLeft=avgPerDay>0?Math.floor(stock/avgPerDay):999;
@@ -2528,7 +2374,6 @@ async function renderProductAnalysis(){
     renderPACards(stats);
     renderPATable(stats);
     renderPACharts(stats);
-    renderPAWeekdayMatrix(filteredProducts, recentSales, startDate, endDate);
     renderPADeepInsights(stats,totalRev,totalVol);
   }catch(e){console.error('[ProductAnalysis]',e);}
 }
@@ -2558,51 +2403,6 @@ function renderPACards(stats){
     else{stb='✅ เพียงพอ';stc='badge-green';}
     return '<div class="pa-card" style="border-left:4px solid '+recColor+';"><div class="flex items-start justify-between gap-2 mb-2"><div class="flex-1 min-w-0"><div class="flex items-center gap-2 mb-1 flex-wrap"><span class="text-xl">'+recEmoji+'</span><span class="text-[10px] bg-white/5 text-gray-400 px-2 py-0.5 rounded-full">#'+(idx+1)+'</span><span class="badge '+sc+' text-[10px]">'+sb+'</span></div><div class="font-bold text-white text-sm leading-tight">'+escapeHtml(s.p.name)+'</div><div class="text-[10px] text-gray-500 mt-0.5">ID: '+escapeHtml(s.p.id)+'</div></div><div class="text-right flex-shrink-0"><div class="text-lg font-black" style="color:'+shareColor+';">'+s.share.toFixed(1)+'%</div><div class="text-[10px] text-gray-500">สัดส่วน</div></div></div><div class="progress-bar-mini mb-3"><div class="progress-fill-mini" style="width:'+Math.min(100,s.share)+'%; background:'+shareColor+';"></div></div><div class="grid grid-cols-2 gap-2 text-xs mb-3"><div class="bg-black/30 p-2 rounded-lg border border-white/5"><div class="text-gray-500 text-[10px]">ยอดขาย</div><div class="font-bold text-emerald-400">'+s.vol+' ขวด</div><div class="text-[10px] text-gray-500">'+s.txCount+' บิล</div></div><div class="bg-black/30 p-2 rounded-lg border border-white/5"><div class="text-gray-500 text-[10px]">รายได้</div><div class="font-bold text-blue-400">'+fmtMoney(s.rev)+'</div><div class="text-[10px] text-gray-500">'+fmtMoney(s.revenuePerDay)+'/วัน</div></div><div class="bg-black/30 p-2 rounded-lg border border-white/5"><div class="text-gray-500 text-[10px]">กำไรรวม</div><div class="font-bold" style="color:'+profitColor+';">'+fmtMoney(s.profit)+'</div><div class="text-[10px]" style="color:'+marginColor+';">Margin '+s.margin.toFixed(1)+'%</div></div><div class="bg-black/30 p-2 rounded-lg border border-white/5"><div class="text-gray-500 text-[10px]">สต๊อก</div><div class="font-bold" style="color:'+stockColor+';">'+s.stock+' ขวด</div><div class="text-[10px] text-gray-500">'+(s.daysLeft>=999?'ไม่ขาย':'เหลือ '+s.daysLeft+' วัน')+'</div></div></div><div class="space-y-1.5 pt-2 border-t border-white/5 text-[11px]"><div class="flex justify-between"><span class="text-gray-500">ราคาขาย</span><span class="text-white font-bold">฿'+s.p.price+'</span></div><div class="flex justify-between"><span class="text-gray-500">ต้นทุน/ขวด</span><span class="text-red-400 font-bold">฿'+s.unitCost.toFixed(2)+'</span></div><div class="flex justify-between"><span class="text-gray-500">กำไร/ขวด</span><span class="font-bold" style="color:'+profitColor+';">฿'+s.unitProfit.toFixed(2)+'</span></div><div class="flex justify-between"><span class="text-gray-500">ราคาเฉลี่ย/ขวด</span><span class="text-amber-400 font-bold">฿'+s.avgPrice.toFixed(1)+'</span></div><div class="flex justify-between"><span class="text-gray-500">เฉลี่ย/บิล</span><span class="text-purple-400 font-bold">฿'+s.avgPerBill.toFixed(0)+'</span></div><div class="flex justify-between"><span class="text-gray-500">ความเร็วขาย</span><span class="text-cyan-400 font-bold">'+s.avgPerDay.toFixed(2)+' ขวด/วัน</span></div></div><div class="flex items-center justify-between pt-2 mt-2 border-t border-white/5"><span class="badge '+stc+' text-[10px]">'+stb+'</span></div></div>';
   }).join('');
-}
-
-function renderPAWeekdayMatrix(products, sales, startDate, endDate) {
-  const tbody = document.getElementById('paWeekdayMatrixBody');
-  if (!tbody) return;
-  if (!products || products.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-gray-500">ไม่พบสินค้า</td></tr>';
-    return;
-  }
-  // Day index: 0=Sun ... 6=Sat → we want Mon=0 ... Sun=6
-  const dayOrder = [1,2,3,4,5,6,0]; // Mon to Sun
-  const dayLabels = ['จ','อ','พ','พฤ','ศ','ส','อา'];
-  let html = '';
-  products.forEach(function(p) {
-    const byDay = [0,0,0,0,0,0,0]; // Mon-Sun
-    let total = 0;
-    sales.filter(function(l){ return l.productName === p.name; }).forEach(function(l) {
-      const d = new Date(l.timestamp).getDay();
-      const idx = dayOrder.indexOf(d);
-      if (idx >= 0) {
-        byDay[idx] += Number(l.qty || 0);
-        total += Number(l.qty || 0);
-      }
-    });
-    const maxDay = Math.max.apply(null, byDay) || 1;
-    const avg = total / 7;
-    const cells = byDay.map(function(v, i) {
-      let cls = 'p-2 text-center font-mono';
-      if (v === 0) cls += ' text-gray-600';
-      else if (v >= maxDay * 0.8) cls += ' text-emerald-400 font-bold bg-emerald-500/15 rounded';
-      else if (v >= maxDay * 0.4) cls += ' text-amber-400';
-      else cls += ' text-gray-300';
-      return '<td class="' + cls + '">' + (v > 0 ? v : '-') + '</td>';
-    }).join('');
-    const isRed = p.recipeType === 'RED';
-    const isOrig = p.recipeType === 'ORIGINAL';
-    const emoji = isRed ? '🔴' : (isOrig ? '⚪' : '🟡');
-    html += '<tr class="hover:bg-white/5 cursor-pointer" onclick="if(typeof openProductDrill===\'function\')openProductDrill(\'' + p.id + '\')">';
-    html += '<td class="p-3"><div class="font-semibold text-white text-xs">' + emoji + ' ' + escapeHtml(p.name) + '</div></td>';
-    html += cells;
-    html += '<td class="p-3 text-right font-bold text-emerald-400">' + total + '</td>';
-    html += '<td class="p-3 text-right text-gray-400">' + avg.toFixed(1) + '</td>';
-    html += '</tr>';
-  });
-  tbody.innerHTML = html;
 }
 
 function renderPATable(stats){
@@ -3219,9 +3019,6 @@ const exportFns={
   clearLocalStorageData:clearLocalStorageData,
   loadRecipeConfigToForm:loadRecipeConfigToForm,
   renderProductAnalysis:renderProductAnalysis,
-  setPAPeriod:setPAPeriod,
-  getPADateRange:getPADateRange,
-  renderPAWeekdayMatrix:renderPAWeekdayMatrix,
   togglePAView:togglePAView,
   loadMoreHistory:loadMoreHistory,
   loadMoreExpenses:loadMoreExpenses,
