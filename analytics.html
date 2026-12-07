@@ -3,132 +3,108 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Kratom POS · Advanced Analytics</title>
 <meta name="theme-color" content="#000000">
-<title>KRATOM POS · Advanced Analytics Pro</title>
-<meta name="description" content="SAMSEE KRATOM Advanced Business Intelligence · Financial · Product · Trend · KPI Analytics">
+<meta name="description" content="วิเคราะห์ธุรกิจขั้นสูง · Financial · Product · Trends · KPI · Scorecard — SAMSEE KRATOM">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Kratom Analytics">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2310b981'/%3E%3Ctext x='50' y='68' font-size='55' text-anchor='middle'%3E🍃%3C/text%3E%3C/svg%3E">
 <script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 :root{
-  --bg:#000;--bg-panel:rgba(8,8,8,.92);--bg-card:rgba(13,13,13,.88);--bg-elevated:rgba(18,18,18,.9);
-  --border:rgba(255,255,255,.055);--border-strong:rgba(255,255,255,.09);
-  --primary:#10b981;--danger:#ef4444;--warning:#f59e0b;--info:#3b82f6;
-  --purple:#8b5cf6;--cyan:#06b6d4;--pink:#ec4899;
+  --bg-void:#000000;--bg-deep:#050505;--bg-panel:rgba(8,8,8,.92);--bg-card:rgba(13,13,13,.88);--bg-elevated:rgba(18,18,18,.9);
+  --border-subtle:rgba(255,255,255,.055);--border-medium:rgba(255,255,255,.09);
+  --primary:#10b981;--danger:#ef4444;--warning:#f59e0b;--info:#3b82f6;--purple:#8b5cf6;--cyan:#06b6d4;
   --sidebar-w:260px;--radius-sm:12px;--radius-md:16px;--radius-lg:20px;
-  --shadow:0 4px 24px rgba(0,0,0,.7);--transition:all .22s cubic-bezier(.4,0,.2,1);
+  --shadow-soft:0 4px 24px rgba(0,0,0,.7);--transition:all .22s cubic-bezier(.4,0,.2,1);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;overflow-x:hidden}
-body{font-family:'IBM Plex Sans Thai','Kanit',system-ui,sans-serif;background:#000;
-  background-image:radial-gradient(ellipse 70% 40% at 15% -5%,rgba(16,185,129,.06),transparent 55%),radial-gradient(ellipse 50% 30% at 95% 100%,rgba(59,130,246,.04),transparent 55%);
-  background-attachment:fixed;color:#e5e7eb;min-height:100vh;-webkit-font-smoothing:antialiased;letter-spacing:-0.005em;padding-bottom:env(safe-area-inset-bottom);
+body{
+  font-family:'Kanit','Plus Jakarta Sans',system-ui,sans-serif;
+  background:#000;
+  background-image:
+    radial-gradient(ellipse 70% 40% at 15% -5%, rgba(16,185,129,.06), transparent 55%),
+    radial-gradient(ellipse 50% 30% at 95% 100%, rgba(59,130,246,.04), transparent 55%);
+  background-attachment:fixed;color:#e5e7eb;margin:0;padding:0;min-height:100vh;overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;letter-spacing:-0.005em;
 }
-.glass{background:var(--bg-panel);backdrop-filter:blur(24px) saturate(130%);-webkit-backdrop-filter:blur(24px) saturate(130%);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow)}
-.glass-card{background:var(--bg-card);backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:var(--radius-md);transition:var(--transition)}
+.glass{background:var(--bg-panel);backdrop-filter:blur(24px) saturate(130%);-webkit-backdrop-filter:blur(24px) saturate(130%);border:1px solid var(--border-subtle);border-radius:var(--radius-lg);box-shadow:var(--shadow-soft)}
+.glass-card{background:var(--bg-card);backdrop-filter:blur(14px);border:1px solid var(--border-subtle);border-radius:var(--radius-md);transition:var(--transition)}
 .glass-card:hover{border-color:rgba(16,185,129,.22);transform:translateY(-1px);background:var(--bg-elevated)}
-.stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;border-left:4px solid;transition:var(--transition)}
-.stat-card:hover{transform:translateY(-1px);box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.btn-primary{background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;font-weight:600;box-shadow:0 4px 14px rgba(16,185,129,.25);transition:var(--transition)}
+.btn-primary{background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;font-weight:600;transition:var(--transition);box-shadow:0 4px 14px rgba(16,185,129,.25)}
 .btn-primary:hover{box-shadow:0 6px 20px rgba(16,185,129,.4)}
 .btn-primary:active{transform:scale(.97)}
-.filter-chip{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:#9ca3af;transition:var(--transition);white-space:nowrap}
-.filter-chip:hover{background:rgba(255,255,255,.07);color:#e5e7eb}
-.filter-chip.active{background:rgba(16,185,129,.18);color:#10b981;border-color:rgba(16,185,129,.4)}
-.nav-item{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#9ca3af;font-size:13px;font-weight:500;cursor:pointer;border-radius:12px;margin:2px 8px;border-left:3px solid transparent;transition:var(--transition);user-select:none}
-.nav-item:hover{background:rgba(255,255,255,.035);color:#e5e7eb}
-.nav-item.active{color:#10b981;background:linear-gradient(90deg,rgba(16,185,129,.14) 0%,rgba(16,185,129,.03) 100%);border-left-color:#10b981;font-weight:600}
-.nav-icon{width:20px;text-align:center;font-size:14px}
 .sidebar{position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);background:rgba(5,5,5,.98);backdrop-filter:blur(28px);border-right:1px solid rgba(255,255,255,.045);z-index:50;transform:translateX(-100%);transition:transform .3s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;overflow:hidden}
 .sidebar.open{transform:translateX(0)}
 .sidebar-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);z-index:45;opacity:0;pointer-events:none;transition:opacity .3s}
 .sidebar-overlay.open{opacity:1;pointer-events:auto}
-@media (min-width:1024px){.sidebar{transform:translateX(0);z-index:40}.sidebar-overlay{display:none}body.has-sidebar{padding-left:var(--sidebar-w)}.bottom-nav{display:none!important}main{padding-bottom:20px!important}}
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(5,5,5,.98);backdrop-filter:blur(24px) saturate(130%);border-top:1px solid rgba(255,255,255,.055);padding-bottom:env(safe-area-inset-bottom)}
-.bottom-nav-item{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;color:#6b7280;font-size:9.5px;font-weight:600;cursor:pointer;transition:var(--transition);border-radius:10px;position:relative}
-.bottom-nav-item i{font-size:16px}
-.bottom-nav-item.active{color:#10b981}
-.bottom-nav-item.active::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:24px;height:2px;background:#10b981;border-radius:0 0 4px 4px}
-input,select,textarea{color-scheme:dark;font-family:inherit;background:rgba(0,0,0,.55)!important;border-color:rgba(255,255,255,.08)!important;transition:var(--transition)}
-input:hover,select:hover,textarea:hover{border-color:rgba(255,255,255,.14)!important}
-input:focus,select:focus,textarea:focus{outline:none;background:rgba(0,0,0,.75)!important;border-color:#10b981!important;box-shadow:0 0 0 3px rgba(16,185,129,.14)!important}
-.animate-fade{animation:fadeIn .3s cubic-bezier(.4,0,.2,1)}
+@media (min-width:1024px){.sidebar{transform:translateX(0);z-index:40}.sidebar-overlay{display:none}body.has-sidebar{padding-left:var(--sidebar-w)}}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 14px;color:#9ca3af;font-size:13px;font-weight:500;cursor:pointer;border-radius:12px;margin:2px 8px;border-left:3px solid transparent;transition:var(--transition);user-select:none}
+.nav-item:hover{background:rgba(255,255,255,.035);color:#e5e7eb}
+.nav-item.active{color:#10b981;background:linear-gradient(90deg,rgba(16,185,129,.14) 0%,rgba(16,185,129,.03) 100%);border-left-color:#10b981;font-weight:600}
+.nav-item .nav-icon{width:22px;text-align:center;font-size:15px}
+.filter-chip{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:#9ca3af;transition:var(--transition);white-space:nowrap}
+.filter-chip:hover{background:rgba(255,255,255,.07);color:#e5e7eb}
+.filter-chip.active{background:rgba(16,185,129,.18);color:#10b981;border-color:rgba(16,185,129,.4)}
+input,select{color-scheme:dark;background:rgba(0,0,0,.55)!important;border-color:rgba(255,255,255,.08)!important}
+input:focus,select:focus{outline:none;border-color:#10b981!important;box-shadow:0 0 0 3px rgba(16,185,129,.14)!important}
+.animate-fade{animation:fadeIn .28s cubic-bezier(.4,0,.2,1)}
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-.spinner{border:2px solid rgba(255,255,255,.1);border-top-color:#10b981;border-radius:50%;width:20px;height:20px;animation:spin .8s linear infinite;display:inline-block}
-@keyframes spin{to{transform:rotate(360deg)}}
-.pulse-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;animation:pulse 2s infinite}
-@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.85)}}
-.toast{position:fixed;bottom:90px;right:20px;z-index:100;padding:12px 18px;border-radius:14px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.5);animation:slideIn .3s ease;max-width:380px}
-@media (min-width:1024px){.toast{bottom:20px}}
-@keyframes slideIn{from{transform:translateX(400px);opacity:0}to{transform:translateX(0);opacity:1}}
 .custom-scrollbar::-webkit-scrollbar{width:5px;height:5px}
 .custom-scrollbar::-webkit-scrollbar-track{background:transparent}
 .custom-scrollbar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:10px}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover{background:rgba(16,185,129,.4)}
-::-webkit-scrollbar{width:8px;height:8px}
-::-webkit-scrollbar-track{background:#000}
-::-webkit-scrollbar-thumb{background:#232328;border-radius:9999px}
-.chart-container{position:relative;height:280px;width:100%}
-.chart-container-sm{position:relative;height:220px;width:100%}
-.chart-container-lg{position:relative;height:360px;width:100%}
-.data-table{width:100%;border-collapse:collapse}
-.data-table th{background:rgba(255,255,255,.03);padding:10px 12px;text-align:left;font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;position:sticky;top:0;backdrop-filter:blur(10px);z-index:10}
-.data-table td{padding:10px 12px;border-top:1px solid rgba(255,255,255,.04);font-size:12px}
-.data-table tr:hover td{background:rgba(255,255,255,.02)}
-.num-cell{font-variant-numeric:tabular-nums;text-align:right}
-.progress-bar{height:8px;background:rgba(255,255,255,.05);border-radius:999px;overflow:hidden}
-.progress-fill{height:100%;border-radius:999px;transition:width .6s cubic-bezier(.4,0,.2,1)}
-.kpi-gradient-emerald{background:linear-gradient(135deg,rgba(16,185,129,.15) 0%,rgba(16,185,129,.02) 100%);border-left:4px solid #10b981}
-.kpi-gradient-red{background:linear-gradient(135deg,rgba(239,68,68,.15) 0%,rgba(239,68,68,.02) 100%);border-left:4px solid #ef4444}
-.kpi-gradient-amber{background:linear-gradient(135deg,rgba(245,158,11,.15) 0%,rgba(245,158,11,.02) 100%);border-left:4px solid #f59e0b}
-.kpi-gradient-blue{background:linear-gradient(135deg,rgba(59,130,246,.15) 0%,rgba(59,130,246,.02) 100%);border-left:4px solid #3b82f6}
-.kpi-gradient-purple{background:linear-gradient(135deg,rgba(139,92,246,.15) 0%,rgba(139,92,246,.02) 100%);border-left:4px solid #8b5cf6}
-.kpi-gradient-cyan{background:linear-gradient(135deg,rgba(6,182,212,.15) 0%,rgba(6,182,212,.02) 100%);border-left:4px solid #06b6d4}
+.app-header{background:rgba(0,0,0,.88);backdrop-filter:blur(24px) saturate(130%);border-bottom:1px solid rgba(255,255,255,.045)}
+.pulse-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.spinner{border:2px solid rgba(255,255,255,.1);border-top-color:#10b981;border-radius:50%;width:16px;height:16px;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:20px;right:20px;z-index:100;padding:12px 18px;border-radius:14px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.5);animation:slideIn .3s ease;max-width:380px}
+@keyframes slideIn{from{transform:translateX(400px);opacity:0}to{transform:translateX(0);opacity:1}}
 .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:600}
 .badge-green{background:rgba(16,185,129,.15);color:#10b981}
 .badge-red{background:rgba(239,68,68,.15);color:#ef4444}
 .badge-amber{background:rgba(245,158,11,.15);color:#f59e0b}
 .badge-blue{background:rgba(59,130,246,.15);color:#3b82f6}
 .badge-purple{background:rgba(139,92,246,.15);color:#8b5cf6}
-.badge-gray{background:rgba(107,114,128,.15);color:#9ca3af}
 .badge-cyan{background:rgba(6,182,212,.15);color:#06b6d4}
-.insight-box{background:rgba(139,92,246,.08);border-left:4px solid #8b5cf6;border-radius:.75rem;padding:12px 14px;transition:var(--transition)}
-.insight-box:hover{transform:translateY(-1px)}
+.stat-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-md);padding:16px;border-left:4px solid;transition:var(--transition)}
+.stat-card:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.kpi-card{background:linear-gradient(135deg,rgba(16,185,129,.08) 0%,rgba(0,0,0,.3) 100%);border:1px solid rgba(16,185,129,.15);border-radius:16px;padding:16px}
+.progress-bar{height:8px;background:rgba(255,255,255,.05);border-radius:999px;overflow:hidden}
+.progress-fill{height:100%;border-radius:999px;transition:width .6s ease}
+.chart-box{position:relative;height:280px;width:100%}
+.chart-box-sm{position:relative;height:220px;width:100%}
+.section-title{font-size:14px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.insight-box{background:rgba(139,92,246,.08);border-left:4px solid #8b5cf6;border-radius:12px;padding:12px 14px;margin-bottom:8px}
 .insight-box.success{background:rgba(16,185,129,.08);border-left-color:#10b981}
 .insight-box.warning{background:rgba(245,158,11,.08);border-left-color:#f59e0b}
 .insight-box.danger{background:rgba(239,68,68,.08);border-left-color:#ef4444}
 .insight-box.info{background:rgba(59,130,246,.08);border-left-color:#3b82f6}
-.insight-box.cyan{background:rgba(6,182,212,.08);border-left-color:#06b6d4}
-.empty-state{text-align:center;padding:40px 20px;color:#6b7280}
-.empty-state i{font-size:48px;opacity:.3;margin-bottom:12px;display:block}
 .abc-A{background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.3);padding:2px 10px;border-radius:6px;font-weight:700;font-size:11px}
 .abc-B{background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3);padding:2px 10px;border-radius:6px;font-weight:700;font-size:11px}
 .abc-C{background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.3);padding:2px 10px;border-radius:6px;font-weight:700;font-size:11px}
-.section-title{font-size:15px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px;margin-bottom:12px}
-.metric-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.05)}
-.metric-row:last-child{border-bottom:none}
-.metric-label{color:#9ca3af;font-size:12px}
-.metric-value{font-weight:700;font-size:13px;color:#fff}
-.heat-cell{background:rgba(255,255,255,.04);border-radius:6px;padding:8px 4px;text-align:center;border:1px solid rgba(255,255,255,.06);font-size:11px;transition:var(--transition)}
-.heat-cell.hot{background:rgba(16,185,129,.35);color:#6ee7b7;font-weight:700}
-.heat-cell.warm{background:rgba(245,158,11,.25);color:#fcd34d}
-.heat-cell.cold{background:rgba(255,255,255,.03);color:#6b7280}
-.heat-cell.very-hot{background:rgba(239,68,68,.3);color:#fca5a5;font-weight:700}
-.tab-btn{padding:8px 14px;border-radius:10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#9ca3af;cursor:pointer;transition:var(--transition);white-space:nowrap}
-.tab-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{background:rgba(255,255,255,.03);padding:10px 12px;text-align:left;font-size:11px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:.4px;position:sticky;top:0;backdrop-filter:blur(8px);z-index:5}
+.data-table td{padding:10px 12px;border-top:1px solid rgba(255,255,255,.04);font-size:12px}
+.data-table tr:hover td{background:rgba(255,255,255,.02)}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.tab-btn{padding:8px 14px;border-radius:10px;font-size:12px;font-weight:600;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:#9ca3af;cursor:pointer;transition:var(--transition);white-space:nowrap}
+.tab-btn:hover{background:rgba(255,255,255,.08);color:#fff}
 .tab-btn.active{background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.4);color:#10b981}
-.panel-section{display:none}
-.panel-section.active{display:block}
+.heat-cell{background:rgba(255,255,255,.04);border-radius:6px;padding:6px 4px;text-align:center;border:1px solid rgba(255,255,255,.06);font-size:10px}
+.heat-cell.hot{background:rgba(16,185,129,.28);color:#6ee7b7;font-weight:700}
+.heat-cell.warm{background:rgba(245,158,11,.2);color:#fcd34d}
+.heat-cell.cold{background:rgba(255,255,255,.03);color:#6b7280}
+.empty-state{text-align:center;padding:48px 20px;color:#6b7280}
+.empty-state i{font-size:42px;opacity:.35;margin-bottom:12px;display:block}
 </style>
 </head>
 <body class="has-sidebar">
-<!-- SIDEBAR -->
 <div id="sidebarOverlay" class="sidebar-overlay" onclick="closeSidebar()"></div>
 <aside id="sidebar" class="sidebar">
   <div class="p-5 border-b border-white/5 flex items-center justify-between">
@@ -136,461 +112,284 @@ input:focus,select:focus,textarea:focus{outline:none;background:rgba(0,0,0,.75)!
       <div class="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-xl">🍃</div>
       <div>
         <div class="font-bold text-white text-sm">ท่อมกันเอง ส.สามสี</div>
-        <div class="text-[10px] text-emerald-400/80">Analytics Pro · v1.0</div>
+        <div class="text-[10px] text-emerald-400/80">Advanced Analytics · v16.0.3</div>
       </div>
     </div>
     <button onclick="closeSidebar()" class="lg:hidden text-gray-500 hover:text-white p-1.5 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
   </div>
   <nav class="flex-1 py-4 overflow-y-auto custom-scrollbar">
-    <div class="nav-item active" data-section="overview" onclick="switchSection('overview', this)"><span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span><span>ภาพรวม Executive</span></div>
-    <div class="nav-item" data-section="financial" onclick="switchSection('financial', this)"><span class="nav-icon"><i class="fa-solid fa-coins"></i></span><span>วิเคราะห์การเงิน</span></div>
-    <div class="nav-item" data-section="product" onclick="switchSection('product', this)"><span class="nav-icon"><i class="fa-solid fa-boxes-stacked"></i></span><span>วิเคราะห์สินค้า</span></div>
-    <div class="nav-item" data-section="trend" onclick="switchSection('trend', this)"><span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span><span>แนวโน้ม & พยากรณ์</span></div>
-    <div class="nav-item" data-section="kpi" onclick="switchSection('kpi', this)"><span class="nav-icon"><i class="fa-solid fa-bullseye"></i></span><span>KPI & Scorecard</span></div>
-    <div class="nav-item" data-section="pattern" onclick="switchSection('pattern', this)"><span class="nav-icon"><i class="fa-solid fa-clock"></i></span><span>รูปแบบการขาย</span></div>
-    <div class="nav-item" data-section="advanced" onclick="switchSection('advanced', this)"><span class="nav-icon"><i class="fa-solid fa-microscope"></i></span><span>วิเคราะห์ขั้นสูง</span></div>
-    <div class="mt-4 border-t border-white/5 pt-3">
-      <a href="index.html" class="nav-item"><span class="nav-icon"><i class="fa-solid fa-cart-shopping"></i></span><span>กลับ POS</span></a>
-      <a href="dashboard.html" class="nav-item"><span class="nav-icon"><i class="fa-solid fa-chart-pie"></i></span><span>Dashboard</span></a>
-    </div>
+    <div class="px-4 text-[10px] uppercase tracking-wider text-gray-600 mb-2">หน้าหลัก</div>
+    <a href="index.html" class="nav-item"><span class="nav-icon"><i class="fa-solid fa-cart-shopping"></i></span><span>ขายหน้าร้าน (POS)</span></a>
+    <a href="dashboard.html" class="nav-item"><span class="nav-icon"><i class="fa-solid fa-chart-pie"></i></span><span>Executive Dashboard</span></a>
+    <div class="nav-item active"><span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span><span>Advanced Analytics</span></div>
+    <div class="px-4 text-[10px] uppercase tracking-wider text-gray-600 mt-4 mb-2">โมดูลวิเคราะห์</div>
+    <div class="nav-item" onclick="scrollToSection('sec-overview')"><span class="nav-icon"><i class="fa-solid fa-gauge-high"></i></span><span>ภาพรวม</span></div>
+    <div class="nav-item" onclick="scrollToSection('sec-financial')"><span class="nav-icon"><i class="fa-solid fa-coins"></i></span><span>วิเคราะห์การเงิน</span></div>
+    <div class="nav-item" onclick="scrollToSection('sec-product')"><span class="nav-icon"><i class="fa-solid fa-boxes-stacked"></i></span><span>วิเคราะห์สินค้า</span></div>
+    <div class="nav-item" onclick="scrollToSection('sec-trends')"><span class="nav-icon"><i class="fa-solid fa-arrow-trend-up"></i></span><span>แนวโน้ม</span></div>
+    <div class="nav-item" onclick="scrollToSection('sec-kpi')"><span class="nav-icon"><i class="fa-solid fa-bullseye"></i></span><span>KPI & Scorecard</span></div>
+    <div class="nav-item" onclick="scrollToSection('sec-insights')"><span class="nav-icon"><i class="fa-solid fa-lightbulb"></i></span><span>Insights</span></div>
   </nav>
-  <div class="p-4 border-t border-white/5">
-    <div class="text-[10px] text-gray-500 text-center mb-2" id="syncStatus"><i class="fa-solid fa-database mr-1"></i> รอเชื่อมต่อ</div>
-    <button onclick="syncData(true)" class="w-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs py-2.5 rounded-xl border border-emerald-500/20 font-semibold">
-      <i class="fa-solid fa-arrows-rotate mr-1"></i> รีเฟรชข้อมูล
-    </button>
+  <div class="p-4 border-t border-white/5 space-y-2">
+    <div class="text-[10px] text-gray-500 text-center" id="syncStatus"><i class="fa-solid fa-database mr-1"></i> รอเชื่อมต่อ</div>
+    <button onclick="syncData()" class="w-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs py-2.5 rounded-xl border border-emerald-500/20"><i class="fa-solid fa-rotate"></i> ซิงค์ข้อมูล</button>
   </div>
 </aside>
 
-<!-- HEADER -->
-<header class="sticky top-0 z-30 px-4 py-3 flex items-center justify-between bg-black/88 backdrop-blur-xl border-b border-white/5">
+<header class="app-header sticky top-0 z-30 px-4 py-3 flex items-center justify-between">
   <div class="flex items-center gap-3">
     <button onclick="toggleSidebar()" class="lg:hidden w-10 h-10 rounded-xl bg-white/5 border border-white/8 flex items-center justify-center text-gray-300"><i class="fa-solid fa-bars"></i></button>
     <div>
-      <h1 class="font-bold text-base text-white flex items-center gap-2">Advanced Analytics <span class="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full font-semibold">PRO</span></h1>
-      <div class="text-[10px] text-gray-500" id="headerRange">กำลังโหลด...</div>
+      <h1 class="font-bold text-base text-white flex items-center gap-2">Advanced Analytics <span class="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-full">v16.0.3</span></h1>
+      <div class="text-[11px] text-gray-500 hidden sm:block">Financial · Product · Trends · KPI · Professional Insights</div>
     </div>
   </div>
   <div class="flex items-center gap-2">
-    <span class="pulse-dot" id="liveDot" title="Live"></span>
-    <button onclick="syncData(true)" class="w-9 h-9 rounded-xl bg-white/5 border border-white/8 flex items-center justify-center text-gray-300 hover:text-emerald-400"><i class="fa-solid fa-arrows-rotate text-sm"></i></button>
+    <span class="pulse-dot hidden sm:inline-block" id="liveDot"></span>
+    <button onclick="syncData()" class="w-10 h-10 rounded-xl bg-white/5 border border-white/8 flex items-center justify-center text-gray-300 hover:text-emerald-400"><i class="fa-solid fa-rotate" id="syncIcon"></i></button>
   </div>
 </header>
 
-<!-- MAIN -->
-<main class="p-4 lg:p-6 max-w-[1600px] mx-auto space-y-5 pb-24 lg:pb-8">
+<main class="p-4 lg:p-6 max-w-[1400px] mx-auto space-y-6 pb-24">
 
-  <!-- GLOBAL FILTER BAR -->
-  <div class="glass p-4 space-y-3">
-    <div class="flex flex-wrap items-center gap-1.5">
-      <span class="text-xs text-gray-500 font-medium px-1">ช่วงเวลา:</span>
-      <button class="filter-chip active" data-period="30" onclick="setPeriod('30', this)">30 วัน</button>
-      <button class="filter-chip" data-period="today" onclick="setPeriod('today', this)">วันนี้</button>
-      <button class="filter-chip" data-period="yesterday" onclick="setPeriod('yesterday', this)">เมื่อวาน</button>
-      <button class="filter-chip" data-period="thisWeek" onclick="setPeriod('thisWeek', this)">สัปดาห์นี้</button>
-      <button class="filter-chip" data-period="thisMonth" onclick="setPeriod('thisMonth', this)">เดือนนี้</button>
-      <button class="filter-chip" data-period="lastMonth" onclick="setPeriod('lastMonth', this)">เดือนก่อน</button>
-      <button class="filter-chip" data-period="7" onclick="setPeriod('7', this)">7 วัน</button>
-      <button class="filter-chip" data-period="90" onclick="setPeriod('90', this)">90 วัน</button>
-      <button class="filter-chip" data-period="0" onclick="setPeriod('0', this)">ทั้งหมด</button>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="text-xs text-gray-500 font-medium px-1">กำหนดเอง:</span>
-      <input type="date" id="fromDate" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-      <span class="text-xs text-gray-500">ถึง</span>
-      <input type="date" id="toDate" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-      <button onclick="setPeriod('custom')" class="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs px-3 py-1.5 rounded-lg border border-emerald-500/30 font-semibold"><i class="fa-solid fa-filter"></i> กรอง</button>
-      <div class="ml-auto flex items-center gap-2">
-        <select id="recipeFilter" onchange="renderAll()" class="bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white">
-          <option value="ALL">ทุกสูตร</option>
-          <option value="RED">🔴 ฝาแดง</option>
-          <option value="BM">🟡 BM</option>
-          <option value="ORIGINAL">⚪ Original</option>
-        </select>
-      </div>
+  <!-- FILTER BAR -->
+  <div class="glass p-4 flex flex-wrap items-center gap-2 sticky top-[60px] z-20">
+    <span class="text-xs text-gray-500 font-medium mr-1"><i class="fa-solid fa-filter mr-1"></i>ช่วงเวลา:</span>
+    <button class="filter-chip active" data-period="thisMonth" onclick="setPeriod('thisMonth',this)">เดือนนี้</button>
+    <button class="filter-chip" data-period="lastMonth" onclick="setPeriod('lastMonth',this)">เดือนก่อน</button>
+    <button class="filter-chip" data-period="30days" onclick="setPeriod('30days',this)">30 วัน</button>
+    <button class="filter-chip" data-period="90days" onclick="setPeriod('90days',this)">90 วัน</button>
+    <button class="filter-chip" data-period="thisWeek" onclick="setPeriod('thisWeek',this)">สัปดาห์นี้</button>
+    <button class="filter-chip" data-period="7days" onclick="setPeriod('7days',this)">7 วัน</button>
+    <button class="filter-chip" data-period="all" onclick="setPeriod('all',this)">ทั้งหมด</button>
+    <div class="flex items-center gap-2 ml-auto">
+      <input type="date" id="customFrom" class="text-xs rounded-lg px-2 py-1.5 border border-white/10 bg-black/40 text-gray-300">
+      <span class="text-gray-600 text-xs">→</span>
+      <input type="date" id="customTo" class="text-xs rounded-lg px-2 py-1.5 border border-white/10 bg-black/40 text-gray-300">
+      <button onclick="applyCustomPeriod()" class="filter-chip"><i class="fa-solid fa-check"></i> กำหนดเอง</button>
     </div>
   </div>
 
-  <!-- ==================== SECTION: OVERVIEW ==================== -->
-  <div id="sec-overview" class="panel-section active space-y-5 animate-fade">
-    <!-- Top KPI Cards -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="stat-card kpi-gradient-emerald">
-        <div class="text-[11px] text-gray-400 mb-1">รายได้รวม</div>
-        <div class="text-2xl font-black text-emerald-400" id="ovRevenue">฿0</div>
-        <div class="text-[10px] text-gray-500 mt-1" id="ovRevenueSub">—</div>
-      </div>
-      <div class="stat-card kpi-gradient-blue">
-        <div class="text-[11px] text-gray-400 mb-1">ปริมาณขาย</div>
-        <div class="text-2xl font-black text-blue-400" id="ovVolume">0</div>
-        <div class="text-[10px] text-gray-500 mt-1" id="ovVolumeSub">ขวด</div>
-      </div>
-      <div class="stat-card kpi-gradient-amber">
-        <div class="text-[11px] text-gray-400 mb-1">กำไรสุทธิ</div>
-        <div class="text-2xl font-black text-amber-400" id="ovProfit">฿0</div>
-        <div class="text-[10px] text-gray-500 mt-1" id="ovProfitSub">—</div>
-      </div>
-      <div class="stat-card kpi-gradient-purple">
-        <div class="text-[11px] text-gray-400 mb-1">Net Margin</div>
-        <div class="text-2xl font-black text-purple-400" id="ovMargin">0%</div>
-        <div class="text-[10px] text-gray-500 mt-1" id="ovMarginSub">—</div>
-      </div>
+  <!-- OVERVIEW -->
+  <section id="sec-overview" class="animate-fade">
+    <div class="section-title"><i class="fa-solid fa-gauge-high text-emerald-400"></i> ภาพรวมธุรกิจ</div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" id="overviewCards">
+      <div class="stat-card" style="border-left-color:#10b981"><div class="text-[11px] text-gray-500">รายได้</div><div class="text-2xl font-black text-emerald-400 mt-1" id="ovRev">—</div><div class="text-[10px] text-gray-500 mt-1" id="ovRevSub">—</div></div>
+      <div class="stat-card" style="border-left-color:#3b82f6"><div class="text-[11px] text-gray-500">ปริมาณขาย</div><div class="text-2xl font-black text-blue-400 mt-1" id="ovVol">—</div><div class="text-[10px] text-gray-500 mt-1" id="ovVolSub">—</div></div>
+      <div class="stat-card" style="border-left-color:#f59e0b"><div class="text-[11px] text-gray-500">กำไรสุทธิ</div><div class="text-2xl font-black text-amber-400 mt-1" id="ovProfit">—</div><div class="text-[10px] text-gray-500 mt-1" id="ovProfitSub">—</div></div>
+      <div class="stat-card" style="border-left-color:#8b5cf6"><div class="text-[11px] text-gray-500">จำนวนบิล</div><div class="text-2xl font-black text-purple-400 mt-1" id="ovBills">—</div><div class="text-[10px] text-gray-500 mt-1" id="ovBillsSub">—</div></div>
     </div>
-
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="glass-card p-4">
-        <div class="text-[10px] text-gray-500">จำนวนบิล</div>
-        <div class="text-xl font-bold text-white" id="ovBills">0</div>
+        <div class="section-title text-sm"><i class="fa-solid fa-chart-area text-cyan-400"></i> รายได้รายวัน</div>
+        <div class="chart-box"><canvas id="chartRevenueDaily"></canvas></div>
       </div>
       <div class="glass-card p-4">
-        <div class="text-[10px] text-gray-500">ATV (เฉลี่ย/บิล)</div>
-        <div class="text-xl font-bold text-cyan-400" id="ovATV">฿0</div>
+        <div class="section-title text-sm"><i class="fa-solid fa-chart-pie text-purple-400"></i> สัดส่วนตามสูตร</div>
+        <div class="chart-box"><canvas id="chartRecipeShare"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINANCIAL -->
+  <section id="sec-financial" class="animate-fade">
+    <div class="section-title"><i class="fa-solid fa-coins text-amber-400"></i> วิเคราะห์การเงิน</div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+      <div class="glass-card p-4 lg:col-span-2">
+        <div class="section-title text-sm">งบกำไรขาดทุน (P&L)</div>
+        <div class="space-y-2 text-sm" id="pnlTable">
+          <div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-gray-400">รายได้จากการขาย</span><span class="font-bold text-emerald-400" id="pnlRev">—</span></div>
+          <div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-gray-400">ต้นทุนสินค้า (COGS)</span><span class="font-bold text-red-400" id="pnlCogs">—</span></div>
+          <div class="flex justify-between py-1.5 border-b border-white/5 font-semibold"><span class="text-white">กำไรขั้นต้น</span><span id="pnlGP">—</span></div>
+          <div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-gray-400">ค่าใช้จ่ายดำเนินงาน</span><span class="font-bold text-red-400" id="pnlExp">—</span></div>
+          <div class="flex justify-between py-2 mt-1 bg-emerald-500/10 rounded-lg px-3"><span class="text-emerald-300 font-bold">กำไรสุทธิ</span><span class="font-black text-emerald-400 text-lg" id="pnlNP">—</span></div>
+        </div>
+        <div class="grid grid-cols-3 gap-3 mt-4">
+          <div class="bg-black/30 rounded-xl p-3 text-center"><div class="text-[10px] text-gray-500">Gross Margin</div><div class="text-lg font-bold text-emerald-400" id="pnlGM">—</div></div>
+          <div class="bg-black/30 rounded-xl p-3 text-center"><div class="text-[10px] text-gray-500">Net Margin</div><div class="text-lg font-bold text-blue-400" id="pnlNM">—</div></div>
+          <div class="bg-black/30 rounded-xl p-3 text-center"><div class="text-[10px] text-gray-500">Expense Ratio</div><div class="text-lg font-bold text-amber-400" id="pnlER">—</div></div>
+        </div>
       </div>
       <div class="glass-card p-4">
-        <div class="text-[10px] text-gray-500">ค่าใช้จ่าย</div>
-        <div class="text-xl font-bold text-red-400" id="ovExpense">฿0</div>
+        <div class="section-title text-sm">จุดคุ้มทุน (Break-Even)</div>
+        <div class="text-center py-4">
+          <div class="text-4xl font-black text-purple-400" id="beUnits">—</div>
+          <div class="text-xs text-gray-500 mt-1">ขวด / จุดคุ้มทุน</div>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between"><span class="text-gray-400">รายได้จุดคุ้มทุน</span><span class="font-bold" id="beRev">—</span></div>
+          <div class="flex justify-between"><span class="text-gray-400">Contribution Margin</span><span class="font-bold text-emerald-400" id="beCM">—</span></div>
+          <div class="flex justify-between"><span class="text-gray-400">Margin of Safety</span><span class="font-bold" id="beMOS">—</span></div>
+          <div class="flex justify-between"><span class="text-gray-400">Fixed Cost (est.)</span><span class="font-bold text-red-400" id="beFixed">—</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="glass-card p-4">
+        <div class="section-title text-sm"><i class="fa-solid fa-wallet text-cyan-400"></i> กระแสเงินสด (Cash Flow)</div>
+        <div class="chart-box-sm"><canvas id="chartCashflow"></canvas></div>
       </div>
       <div class="glass-card p-4">
-        <div class="text-[10px] text-gray-500">Velocity (ขวด/วัน)</div>
-        <div class="text-xl font-bold text-emerald-400" id="ovVelocity">0</div>
+        <div class="section-title text-sm"><i class="fa-solid fa-percent text-amber-400"></i> อัตราส่วนการเงิน</div>
+        <div class="grid grid-cols-2 gap-3" id="ratioCards">
+          <div class="bg-black/30 rounded-xl p-3"><div class="text-[10px] text-gray-500">Avg Selling Price</div><div class="text-lg font-bold text-white" id="rASP">—</div></div>
+          <div class="bg-black/30 rounded-xl p-3"><div class="text-[10px] text-gray-500">Avg Unit Cost</div><div class="text-lg font-bold text-white" id="rAUC">—</div></div>
+          <div class="bg-black/30 rounded-xl p-3"><div class="text-[10px] text-gray-500">Unit Profit</div><div class="text-lg font-bold text-emerald-400" id="rUP">—</div></div>
+          <div class="bg-black/30 rounded-xl p-3"><div class="text-[10px] text-gray-500">ATV (Avg Ticket)</div><div class="text-lg font-bold text-blue-400" id="rATV">—</div></div>
+          <div class="bg-black/30 rounded-xl p-3"><div class="text-[10px] text-gray-500">COGS %</div><div class="text-lg font-bold text-red-400" id="rCOGS">—</div></div>
+          <div class="bg-black/30 rounded-xl p-3"><div class="text-[10px] text-gray-500">OpEx %</div><div class="text-lg font-bold text-amber-400" id="rOPEX">—</div></div>
+        </div>
       </div>
     </div>
+  </section>
 
-    <!-- Growth Comparison -->
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-arrow-trend-up text-emerald-400"></i> การเติบโตเทียบช่วงก่อนหน้า</div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="growthCards"></div>
+  <!-- PRODUCT -->
+  <section id="sec-product" class="animate-fade">
+    <div class="section-title"><i class="fa-solid fa-boxes-stacked text-blue-400"></i> วิเคราะห์สินค้า</div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">ABC Analysis (Pareto)</div>
+        <div class="overflow-x-auto max-h-[320px] custom-scrollbar">
+          <table class="data-table" id="abcTable">
+            <thead><tr><th>สินค้า</th><th>ยอดขาย</th><th>%</th><th>สะสม</th><th>Class</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">Sales Velocity & Contribution</div>
+        <div class="overflow-x-auto max-h-[320px] custom-scrollbar">
+          <table class="data-table" id="velTable">
+            <thead><tr><th>สินค้า</th><th>ขวด/วัน</th><th>กำไร/หน่วย</th><th>Contribution</th><th>สต๊อก</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
     </div>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">Top 5 ขายดี</div>
+        <div id="topProducts" class="space-y-2"></div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">Dead Stock (30 วัน)</div>
+        <div id="deadStock" class="space-y-2"></div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">Market Share</div>
+        <div class="chart-box-sm"><canvas id="chartMarketShare"></canvas></div>
+      </div>
+    </div>
+  </section>
 
-    <!-- Quick Insights -->
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-lightbulb text-amber-400"></i> Insights อัตโนมัติ</div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3" id="overviewInsights"></div>
+  <!-- TRENDS -->
+  <section id="sec-trends" class="animate-fade">
+    <div class="section-title"><i class="fa-solid fa-arrow-trend-up text-cyan-400"></i> แนวโน้ม & การเติบโต</div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4" id="growthCards">
+      <div class="stat-card" style="border-left-color:#10b981"><div class="text-[11px] text-gray-500">MoM Growth</div><div class="text-xl font-black mt-1" id="gMoM">—</div></div>
+      <div class="stat-card" style="border-left-color:#3b82f6"><div class="text-[11px] text-gray-500">WoW Growth</div><div class="text-xl font-black mt-1" id="gWoW">—</div></div>
+      <div class="stat-card" style="border-left-color:#f59e0b"><div class="text-[11px] text-gray-500">Avg Daily Rev</div><div class="text-xl font-black text-amber-400 mt-1" id="gADR">—</div></div>
+      <div class="stat-card" style="border-left-color:#8b5cf6"><div class="text-[11px] text-gray-500">Velocity (ขวด/วัน)</div><div class="text-xl font-black text-purple-400 mt-1" id="gVel">—</div></div>
     </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">แนวโน้มรายเดือน (6 เดือนล่าสุด)</div>
+        <div class="chart-box"><canvas id="chartMonthlyTrend"></canvas></div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">รูปแบบตามวันในสัปดาห์</div>
+        <div class="chart-box"><canvas id="chartWeekday"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- KPI & SCORECARD -->
+  <section id="sec-kpi" class="animate-fade">
+    <div class="section-title"><i class="fa-solid fa-bullseye text-emerald-400"></i> KPI & Business Scorecard</div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">เป้าหมาย vs จริง (เดือนนี้)</div>
+        <div class="space-y-4" id="kpiTargets">
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-gray-400">รายได้</span><span id="kpiRevLabel">—</span></div>
+            <div class="progress-bar"><div class="progress-fill bg-emerald-500" id="kpiRevBar" style="width:0%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-gray-400">ปริมาณ</span><span id="kpiVolLabel">—</span></div>
+            <div class="progress-bar"><div class="progress-fill bg-blue-500" id="kpiVolBar" style="width:0%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs mb-1"><span class="text-gray-400">กำไร</span><span id="kpiProfitLabel">—</span></div>
+            <div class="progress-bar"><div class="progress-fill bg-amber-500" id="kpiProfitBar" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">Business Health Score</div>
+        <div class="text-center py-3">
+          <div class="text-5xl font-black" id="healthScore">—</div>
+          <div class="text-sm mt-1" id="healthLabel">—</div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs mt-2" id="healthBreakdown"></div>
+      </div>
+    </div>
+    <div class="glass-card p-4">
+      <div class="section-title text-sm">Scorecard รายการ</div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="scorecardGrid"></div>
+    </div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section id="sec-insights" class="animate-fade">
+    <div class="section-title"><i class="fa-solid fa-lightbulb text-yellow-400"></i> ข้อมูลเชิงลึก & คำแนะนำ</div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div id="insightsList" class="space-y-2"></div>
+      <div class="glass-card p-4">
+        <div class="section-title text-sm">สรุปผู้บริหาร (Executive)</div>
+        <div id="execSummary" class="text-sm text-gray-300 leading-relaxed space-y-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="text-center text-[11px] text-gray-600 py-6">
+    🍃 KRATOM POS · Advanced Analytics v16.0.3 · SAMSEE · ข้อมูลอัปเดตจาก Google Sheets / Local
   </div>
-
-  <!-- ==================== SECTION: FINANCIAL ==================== -->
-  <div id="sec-financial" class="panel-section space-y-5 animate-fade">
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-file-invoice-dollar text-emerald-400"></i> Profit & Loss Statement</div>
-      <div class="space-y-1" id="pnlTable"></div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-scale-balanced text-purple-400"></i> Break-Even Analysis</div>
-        <div id="breakevenBox"></div>
-      </div>
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-percentage text-cyan-400"></i> Financial Ratios</div>
-        <div id="ratiosBox"></div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-chart-pie text-amber-400"></i> โครงสร้างต้นทุน</div>
-        <div class="chart-container"><canvas id="chartCostStructure"></canvas></div>
-      </div>
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-wallet text-blue-400"></i> กระแสเงินสด (Cash vs Transfer)</div>
-        <div class="chart-container"><canvas id="chartPaymentMix"></canvas></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== SECTION: PRODUCT ==================== -->
-  <div id="sec-product" class="panel-section space-y-5 animate-fade">
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-ranking-star text-emerald-400"></i> สมรรถนะสินค้า (Performance Matrix)</div>
-      <div class="overflow-x-auto custom-scrollbar">
-        <table class="data-table min-w-[900px]">
-          <thead>
-            <tr>
-              <th>#</th><th>สินค้า</th><th>สูตร</th><th class="text-right">ขาย (ขวด)</th><th class="text-right">รายได้</th>
-              <th class="text-right">กำไร</th><th class="text-right">Margin</th><th class="text-right">Share</th>
-              <th class="text-right">Velocity</th><th>ABC</th><th>สถานะ</th>
-            </tr>
-          </thead>
-          <tbody id="productMatrixBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-chart-bar text-blue-400"></i> Pareto (80/20)</div>
-        <div class="chart-container"><canvas id="chartPareto"></canvas></div>
-        <div class="text-xs text-gray-400 mt-2" id="paretoNote"></div>
-      </div>
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-layer-group text-purple-400"></i> ABC Analysis</div>
-        <div id="abcSummary" class="space-y-3"></div>
-      </div>
-    </div>
-
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-box-open text-red-400"></i> Dead Stock & Low Performers</div>
-      <div id="deadStockBox" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-    </div>
-  </div>
-
-  <!-- ==================== SECTION: TREND ==================== -->
-  <div id="sec-trend" class="panel-section space-y-5 animate-fade">
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-chart-area text-emerald-400"></i> แนวโน้มรายได้ & ปริมาณรายวัน</div>
-      <div class="chart-container-lg"><canvas id="chartDailyTrend"></canvas></div>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-chart-line text-blue-400"></i> แนวโน้มรายสัปดาห์</div>
-        <div class="chart-container"><canvas id="chartWeeklyTrend"></canvas></div>
-      </div>
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-crystal-ball text-purple-400"></i> พยากรณ์ 7 วันข้างหน้า</div>
-        <div id="forecastBox"></div>
-      </div>
-    </div>
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-arrow-up-right-dots text-cyan-400"></i> Growth Rates</div>
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="growthRatesBox"></div>
-    </div>
-  </div>
-
-  <!-- ==================== SECTION: KPI ==================== -->
-  <div id="sec-kpi" class="panel-section space-y-5 animate-fade">
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-bullseye text-emerald-400"></i> Business Health Scorecard</div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="scorecardGrid"></div>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-gauge text-amber-400"></i> Sales KPIs</div>
-        <div id="salesKpiBox" class="space-y-2"></div>
-      </div>
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-building text-blue-400"></i> Operational KPIs</div>
-        <div id="opsKpiBox" class="space-y-2"></div>
-      </div>
-    </div>
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-target text-purple-400"></i> เป้าหมาย vs ผลจริง</div>
-      <div id="targetBox" class="space-y-3"></div>
-    </div>
-  </div>
-
-  <!-- ==================== SECTION: PATTERN ==================== -->
-  <div id="sec-pattern" class="panel-section space-y-5 animate-fade">
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-calendar-week text-emerald-400"></i> ยอดขายตามวันในสัปดาห์ (จันทร์–อาทิตย์)</div>
-      <div class="overflow-x-auto custom-scrollbar">
-        <div id="weekdayHeatmap" class="min-w-[700px]"></div>
-      </div>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-clock text-blue-400"></i> รูปแบบตามชั่วโมง</div>
-        <div class="chart-container"><canvas id="chartHourly"></canvas></div>
-      </div>
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-money-bill-wave text-amber-400"></i> สัดส่วนชำระเงิน</div>
-        <div class="chart-container"><canvas id="chartPayment"></canvas></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== SECTION: ADVANCED ==================== -->
-  <div id="sec-advanced" class="panel-section space-y-5 animate-fade">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-diagram-project text-purple-400"></i> Concentration (HHI)</div>
-        <div id="hhiBox"></div>
-      </div>
-      <div class="glass p-5">
-        <div class="section-title"><i class="fa-solid fa-arrows-spin text-cyan-400"></i> Inventory Turnover & DSI</div>
-        <div id="inventoryBox"></div>
-      </div>
-    </div>
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-magnifying-glass-chart text-emerald-400"></i> Anomaly Detection</div>
-      <div id="anomalyBox" class="space-y-2"></div>
-    </div>
-    <div class="glass p-5">
-      <div class="section-title"><i class="fa-solid fa-brain text-pink-400"></i> แนะนำเชิงกลยุทธ์</div>
-      <div id="strategyBox" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
-    </div>
-  </div>
-
 </main>
-
-<!-- BOTTOM NAV (Mobile) -->
-<nav class="bottom-nav lg:hidden">
-  <div class="flex justify-around py-1">
-    <div class="bottom-nav-item active" onclick="switchSection('overview')"><i class="fa-solid fa-gauge-high"></i><span>ภาพรวม</span></div>
-    <div class="bottom-nav-item" onclick="switchSection('financial')"><i class="fa-solid fa-coins"></i><span>การเงิน</span></div>
-    <div class="bottom-nav-item" onclick="switchSection('product')"><i class="fa-solid fa-boxes-stacked"></i><span>สินค้า</span></div>
-    <div class="bottom-nav-item" onclick="switchSection('trend')"><i class="fa-solid fa-chart-line"></i><span>แนวโน้ม</span></div>
-    <div class="bottom-nav-item" onclick="switchSection('kpi')"><i class="fa-solid fa-bullseye"></i><span>KPI</span></div>
-  </div>
-</nav>
 
 <script>
 /* ============================================================
-   KRATOM ADVANCED ANALYTICS PRO v1.0
-   Professional Business Intelligence for SAMSEE
+   KRATOM POS — Advanced Analytics v16.0.3
+   Standalone page — does NOT modify existing files
    ============================================================ */
-const APP_VERSION = 'v1.0-ANALYTICS-PRO';
+const APP_VERSION = 'v16.0.3-ANALYTICS';
+const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const DAYS = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+
 const STATE = {
   apiUrl: localStorage.getItem('kratom_pos_apiUrl') || localStorage.getItem('kratom_web_apiUrl') || '',
   logs: [],
   expenses: [],
   products: [],
   config: {},
-  period: '30',
-  charts: {},
-  isSyncing: false
+  period: 'thisMonth',
+  customStart: null,
+  customEnd: null,
+  charts: {}
 };
 
-const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
-const DAYS_TH = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
-
-// ============ HELPERS ============
 const money = n => '฿' + Math.round(Number(n)||0).toLocaleString('th-TH');
 const num = n => (Number(n)||0).toLocaleString('th-TH');
 const pct = n => (Number(n)||0).toFixed(1) + '%';
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtDate = d => { const x=new Date(d); return x.getDate()+' '+MONTHS[x.getMonth()]+' '+(x.getFullYear()+543); };
 
 function showToast(msg, type='success') {
-  const t = document.createElement('div');
-  t.className = 'toast ' + (type==='error'?'bg-red-500/90 text-white':'bg-emerald-500/90 text-white');
-  t.innerHTML = '<i class="fa-solid '+(type==='error'?'fa-circle-exclamation':'fa-circle-check')+'"></i> '+esc(msg);
-  document.body.appendChild(t);
-  setTimeout(()=>t.remove(), 3200);
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type==='error'?'bg-red-500/90':type==='info'?'bg-blue-500/90':'bg-emerald-500/90');
+  el.innerHTML = '<i class="fa-solid '+(type==='error'?'fa-circle-xmark':'fa-circle-check')+'"></i> ' + esc(msg);
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
 }
 
-function getUnitCost(rt) {
-  const c = STATE.config || {};
-  const lc = Number(c.costLeaves||100);
-  const r = Number(c.ratio||25);
-  const e = Number(c.extractPercent||80)/100;
-  const lb = (1/(r*e))*lc;
-  const bc = Number(c.costBottle||5);
-  const hc = Number(c.costHidden||4);
-  if (rt==='RED') return lb+bc+hc+(20/60)*Number(c.costSyrupRed||54)+(1/3)*Number(c.costCokeRed||26);
-  if (rt==='ORIGINAL') return lb+bc+hc;
-  return lb+bc+hc+(20/60)*Number(c.costSyrupBm||34)+(1/3)*Number(c.costCokeBm||26)+3.33*Number(c.costPlumBm||1);
-}
-
-function getRecipeInfo(rt) {
-  return {RED:{emoji:'🔴',label:'ฝาแดง',color:'#ef4444'},BM:{emoji:'🟡',label:'BM',color:'#f59e0b'},ORIGINAL:{emoji:'⚪',label:'Original',color:'#9ca3af'}}[rt]||{emoji:'📦',label:rt||'-',color:'#6b7280'};
-}
-
-// ============ DATE RANGE ============
-function getDateRange() {
-  const period = STATE.period;
-  const now = new Date();
-  let start, end = new Date(now.getTime() + 86400000);
-  if (period === 'custom') {
-    const from = document.getElementById('fromDate')?.value;
-    const to = document.getElementById('toDate')?.value;
-    start = from ? new Date(from) : new Date(now.getTime() - 30*86400000);
-    end = to ? new Date(new Date(to).getTime() + 86400000) : end;
-  } else if (period === 'today') {
-    start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  } else if (period === 'yesterday') {
-    start = new Date(now.getFullYear(), now.getMonth(), now.getDate()-1);
-    end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  } else if (period === 'thisWeek') {
-    const d = now.getDay();
-    const diff = d===0 ? 6 : d-1;
-    start = new Date(now.getFullYear(), now.getMonth(), now.getDate()-diff);
-    start.setHours(0,0,0,0);
-  } else if (period === 'thisMonth') {
-    start = new Date(now.getFullYear(), now.getMonth(), 1);
-  } else if (period === 'lastMonth') {
-    start = new Date(now.getFullYear(), now.getMonth()-1, 1);
-    end = new Date(now.getFullYear(), now.getMonth(), 1);
-  } else if (period === '0' || period === 0) {
-    start = new Date(0);
-  } else {
-    const days = Number(period) || 30;
-    start = new Date(now.getTime() - days*86400000);
-  }
-  return { start, end, days: Math.max(1, Math.ceil((end-start)/86400000)) };
-}
-
-function setPeriod(p, el) {
-  STATE.period = p;
-  document.querySelectorAll('[data-period]').forEach(b => b.classList.remove('active'));
-  if (el) el.classList.add('active');
-  else {
-    const btn = document.querySelector('[data-period="'+p+'"]');
-    if (btn) btn.classList.add('active');
-  }
-  if (p !== 'custom') {
-    document.getElementById('fromDate').value = '';
-    document.getElementById('toDate').value = '';
-  }
-  renderAll();
-}
-
-// ============ DATA ACCESS ============
-function getFiltered() {
-  const { start, end } = getDateRange();
-  const recipe = document.getElementById('recipeFilter')?.value || 'ALL';
-  let logs = (STATE.logs||[]).filter(l => {
-    if (l.type !== 'OUT') return false;
-    const t = new Date(l.timestamp);
-    return t >= start && t < end;
-  });
-  if (recipe !== 'ALL') {
-    logs = logs.filter(l => {
-      const p = (STATE.products||[]).find(x => x.name === l.productName);
-      return p && p.recipeType === recipe;
-    });
-  }
-  const expenses = (STATE.expenses||[]).filter(e => {
-    const t = new Date(e.timestamp);
-    return t >= start && t < end;
-  });
-  return { logs, expenses, start, end };
-}
-
-function calcStats(logs, expenses) {
-  const rev = logs.reduce((s,l)=>s+Number(l.total||0),0);
-  const vol = logs.reduce((s,l)=>s+Number(l.qty||0),0);
-  const bills = logs.length;
-  const exp = expenses.reduce((s,e)=>s+Number(e.amount||0),0);
-  let cogs = 0;
-  logs.forEach(l => {
-    const p = (STATE.products||[]).find(x => x.name === l.productName);
-    const rt = p ? p.recipeType : (l.recipeType||'RED');
-    cogs += Number(l.qty||0) * getUnitCost(rt);
-  });
-  const gp = rev - cogs;
-  const np = gp - exp;
-  return { rev, vol, bills, exp, cogs, gp, np, atv: bills>0?rev/bills:0, gm: rev>0?(gp/rev)*100:0, nm: rev>0?(np/rev)*100:0 };
-}
-
-// ============ PREVIOUS PERIOD FOR GROWTH ============
-function getPrevPeriodStats() {
-  const { start, end, days } = getDateRange();
-  const prevEnd = new Date(start);
-  const prevStart = new Date(start.getTime() - days*86400000);
-  const logs = (STATE.logs||[]).filter(l => {
-    if (l.type !== 'OUT') return false;
-    const t = new Date(l.timestamp);
-    return t >= prevStart && t < prevEnd;
-  });
-  const expenses = (STATE.expenses||[]).filter(e => {
-    const t = new Date(e.timestamp);
-    return t >= prevStart && t < prevEnd;
-  });
-  return calcStats(logs, expenses);
-}
-
-// ============ UI NAV ============
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');
   document.getElementById('sidebarOverlay').classList.toggle('open');
@@ -599,680 +398,548 @@ function closeSidebar() {
   document.getElementById('sidebar').classList.remove('open');
   document.getElementById('sidebarOverlay').classList.remove('open');
 }
-function switchSection(id, el) {
-  document.querySelectorAll('.panel-section').forEach(s => s.classList.remove('active'));
-  const sec = document.getElementById('sec-'+id);
-  if (sec) sec.classList.add('active');
-  document.querySelectorAll('.nav-item[data-section]').forEach(n => n.classList.remove('active'));
-  if (el) el.classList.add('active');
-  else {
-    const nav = document.querySelector('.nav-item[data-section="'+id+'"]');
-    if (nav) nav.classList.add('active');
-  }
-  document.querySelectorAll('.bottom-nav-item').forEach((b,i) => {
-    const map = ['overview','financial','product','trend','kpi'];
-    b.classList.toggle('active', map[i]===id);
-  });
+function scrollToSection(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   closeSidebar();
-  // re-render charts when section becomes visible
-  setTimeout(() => renderAll(), 50);
 }
 
-// ============ DESTROY CHARTS ============
-function destroyChart(key) {
-  if (STATE.charts[key]) {
-    try { STATE.charts[key].destroy(); } catch(e){}
-    STATE.charts[key] = null;
-  }
-}
-
-// ============ RENDER OVERVIEW ============
-function renderOverview() {
-  const { logs, expenses } = getFiltered();
-  const s = calcStats(logs, expenses);
-  const prev = getPrevPeriodStats();
-  const { days } = getDateRange();
-
-  document.getElementById('ovRevenue').textContent = money(s.rev);
-  document.getElementById('ovVolume').textContent = num(s.vol);
-  document.getElementById('ovProfit').textContent = money(s.np);
-  document.getElementById('ovMargin').textContent = pct(s.nm);
-  document.getElementById('ovBills').textContent = num(s.bills);
-  document.getElementById('ovATV').textContent = money(s.atv);
-  document.getElementById('ovExpense').textContent = money(s.exp);
-  document.getElementById('ovVelocity').textContent = (s.vol / days).toFixed(1);
-
-  const growthRev = prev.rev > 0 ? ((s.rev - prev.rev)/prev.rev)*100 : 0;
-  const growthVol = prev.vol > 0 ? ((s.vol - prev.vol)/prev.vol)*100 : 0;
-  const growthNp = prev.np !== 0 ? ((s.np - prev.np)/Math.abs(prev.np))*100 : 0;
-
-  document.getElementById('ovRevenueSub').innerHTML = (growthRev>=0?'📈 +':'📉 ')+growthRev.toFixed(1)+'% vs ช่วงก่อน';
-  document.getElementById('ovVolumeSub').textContent = (s.vol/days).toFixed(1)+' ขวด/วัน';
-  document.getElementById('ovProfitSub').innerHTML = (growthNp>=0?'📈 +':'📉 ')+growthNp.toFixed(1)+'%';
-  document.getElementById('ovMarginSub').textContent = 'GM '+pct(s.gm);
-
-  // Growth cards
-  const gCards = [
-    {label:'รายได้', curr:s.rev, prev:prev.rev, color:'#10b981'},
-    {label:'ปริมาณ', curr:s.vol, prev:prev.vol, color:'#3b82f6'},
-    {label:'กำไรสุทธิ', curr:s.np, prev:prev.np, color:'#f59e0b'}
-  ];
-  document.getElementById('growthCards').innerHTML = gCards.map(g => {
-    const ch = g.prev !== 0 ? ((g.curr - g.prev)/Math.abs(g.prev))*100 : 0;
-    const arrow = ch>=0 ? '▲' : '▼';
-    const col = ch>=0 ? '#10b981' : '#ef4444';
-    return `<div class="glass-card p-4">
-      <div class="text-xs text-gray-400">${g.label}</div>
-      <div class="text-lg font-bold" style="color:${g.color}">${typeof g.curr==='number'&&g.label!=='ปริมาณ'?money(g.curr):num(g.curr)}</div>
-      <div class="text-xs mt-1" style="color:${col}">${arrow} ${Math.abs(ch).toFixed(1)}% <span class="text-gray-500">จาก ${typeof g.prev==='number'&&g.label!=='ปริมาณ'?money(g.prev):num(g.prev)}</span></div>
-    </div>`;
-  }).join('');
-
-  // Insights
-  const insights = [];
-  if (growthRev > 15) insights.push({type:'success', icon:'🚀', title:'ยอดขายพุ่งแรง', text:'รายได้เติบโต '+growthRev.toFixed(1)+'% เทียบช่วงก่อน ดีมาก!'});
-  else if (growthRev < -10) insights.push({type:'danger', icon:'📉', title:'ยอดขายลดลง', text:'รายได้ลด '+Math.abs(growthRev).toFixed(1)+'% ควรตรวจสอบสาเหตุ'});
-  if (s.nm > 25) insights.push({type:'success', icon:'💎', title:'Margin ดีเยี่ยม', text:'Net Margin '+pct(s.nm)+' สูงกว่าเกณฑ์ทั่วไป'});
-  else if (s.nm < 0) insights.push({type:'danger', icon:'🔴', title:'ขาดทุน', text:'Net Profit ติดลบ ต้องลดต้นทุนหรือเพิ่มราคา'});
-  if (s.atv > 0) insights.push({type:'info', icon:'🧾', title:'Average Transaction Value', text:'ATV = '+money(s.atv)+' · '+s.bills+' บิล'});
-  const top = getProductStats(logs).sort((a,b)=>b.rev-a.rev)[0];
-  if (top && top.vol>0) insights.push({type:'success', icon:'🏆', title:'สินค้าขายดีที่สุด', text:top.name+' · '+top.vol+' ขวด · '+money(top.rev)});
-
-  document.getElementById('overviewInsights').innerHTML = insights.map(i =>
-    `<div class="insight-box ${i.type}"><div class="flex items-start gap-2"><span class="text-lg">${i.icon}</span><div><div class="font-bold text-sm text-white">${i.title}</div><div class="text-xs text-gray-300 mt-0.5">${i.text}</div></div></div></div>`
-  ).join('') || '<div class="text-gray-500 text-sm">ยังไม่มีข้อมูลเพียงพอ</div>';
-}
-
-// ============ PRODUCT STATS HELPER ============
-function getProductStats(logs) {
-  const map = {};
-  (STATE.products||[]).forEach(p => {
-    map[p.name] = { id:p.id, name:p.name, recipeType:p.recipeType, price:Number(p.price||0), vol:0, rev:0, bills:0 };
-  });
-  logs.forEach(l => {
-    if (!map[l.productName]) {
-      map[l.productName] = { id:'', name:l.productName, recipeType:l.recipeType||'RED', price:Number(l.unitPrice||0), vol:0, rev:0, bills:0 };
-    }
-    map[l.productName].vol += Number(l.qty||0);
-    map[l.productName].rev += Number(l.total||0);
-    map[l.productName].bills += 1;
-  });
-  const totalRev = Object.values(map).reduce((s,p)=>s+p.rev,0);
-  const totalVol = Object.values(map).reduce((s,p)=>s+p.vol,0);
-  const { days } = getDateRange();
-  return Object.values(map).map(p => {
-    const unitCost = getUnitCost(p.recipeType);
-    const unitProfit = p.price - unitCost;
-    const profit = p.vol * unitProfit;
-    const margin = p.price > 0 ? (unitProfit/p.price)*100 : 0;
-    const share = totalRev > 0 ? (p.rev/totalRev)*100 : 0;
-    const velocity = p.vol / days;
-    return { ...p, unitCost, unitProfit, profit, margin, share, velocity, totalRev, totalVol };
-  });
-}
-
-// ============ RENDER FINANCIAL ============
-function renderFinancial() {
-  const { logs, expenses } = getFiltered();
-  const s = calcStats(logs, expenses);
-
-  // P&L
-  const rows = [
-    {label:'รายได้ (Revenue)', value:s.rev, color:'#10b981', bold:true},
-    {label:'ต้นทุนขาย (COGS)', value:-s.cogs, color:'#ef4444'},
-    {label:'กำไรขั้นต้น (Gross Profit)', value:s.gp, color:s.gp>=0?'#10b981':'#ef4444', bold:true},
-    {label:'  Gross Margin', value:pct(s.gm), isText:true, color:s.gm>40?'#10b981':s.gm>20?'#f59e0b':'#ef4444'},
-    {label:'ค่าใช้จ่ายดำเนินงาน', value:-s.exp, color:'#ef4444'},
-    {label:'กำไรสุทธิ (Net Profit)', value:s.np, color:s.np>=0?'#10b981':'#ef4444', bold:true},
-    {label:'  Net Margin', value:pct(s.nm), isText:true, color:s.nm>20?'#10b981':s.nm>0?'#f59e0b':'#ef4444'}
-  ];
-  document.getElementById('pnlTable').innerHTML = rows.map(r =>
-    `<div class="metric-row ${r.bold?'font-bold':''}">
-      <span class="metric-label">${r.label}</span>
-      <span class="metric-value" style="color:${r.color}">${r.isText?r.value:money(r.value)}</span>
-    </div>`
-  ).join('');
-
-  // Break-even
-  const avgPrice = s.vol > 0 ? s.rev / s.vol : 35;
-  const avgCost = s.vol > 0 ? s.cogs / s.vol : 15;
-  const cm = avgPrice - avgCost;
-  const fixed = Math.max(0, s.exp);
-  const beUnits = cm > 0 ? Math.ceil(fixed / cm) : 0;
-  const beRev = beUnits * avgPrice;
-  const mos = s.rev > 0 && beRev > 0 ? Math.max(0, ((s.rev - beRev)/s.rev)*100) : 100;
-  document.getElementById('breakevenBox').innerHTML = `
-    <div class="text-center py-3"><div class="text-4xl font-black text-purple-400">${num(beUnits)}</div><div class="text-xs text-gray-500">ขวดถึงจุดคุ้มทุน</div></div>
-    <div class="metric-row"><span class="metric-label">รายได้จุดคุ้มทุน</span><span class="metric-value text-amber-400">${money(beRev)}</span></div>
-    <div class="metric-row"><span class="metric-label">รายได้จริง</span><span class="metric-value text-emerald-400">${money(s.rev)}</span></div>
-    <div class="metric-row"><span class="metric-label">Margin of Safety</span><span class="metric-value" style="color:${mos>30?'#10b981':mos>10?'#f59e0b':'#ef4444'}">${pct(mos)}</span></div>
-    <div class="metric-row"><span class="metric-label">Contribution / ขวด</span><span class="metric-value">${money(cm)}</span></div>
-    <div class="metric-row"><span class="metric-label">Fixed Cost</span><span class="metric-value text-red-400">${money(fixed)}</span></div>
-  `;
-
-  // Ratios
-  document.getElementById('ratiosBox').innerHTML = `
-    <div class="metric-row"><span class="metric-label">Gross Margin</span><span class="metric-value" style="color:${s.gm>40?'#10b981':'#f59e0b'}">${pct(s.gm)}</span></div>
-    <div class="metric-row"><span class="metric-label">Net Margin</span><span class="metric-value" style="color:${s.nm>20?'#10b981':s.nm>0?'#f59e0b':'#ef4444'}">${pct(s.nm)}</span></div>
-    <div class="metric-row"><span class="metric-label">Expense Ratio</span><span class="metric-value">${s.rev>0?pct((s.exp/s.rev)*100):'—'}</span></div>
-    <div class="metric-row"><span class="metric-label">COGS Ratio</span><span class="metric-value">${s.rev>0?pct((s.cogs/s.rev)*100):'—'}</span></div>
-    <div class="metric-row"><span class="metric-label">ATV</span><span class="metric-value text-cyan-400">${money(s.atv)}</span></div>
-    <div class="metric-row"><span class="metric-label">Profit per Bottle</span><span class="metric-value">${s.vol>0?money(s.np/s.vol):'—'}</span></div>
-  `;
-
-  // Cost structure chart
-  destroyChart('costStructure');
-  const ctxC = document.getElementById('chartCostStructure');
-  if (ctxC) {
-    STATE.charts.costStructure = new Chart(ctxC.getContext('2d'), {
-      type: 'doughnut',
-      data: {
-        labels: ['กำไรสุทธิ','COGS','ค่าใช้จ่าย'],
-        datasets: [{ data: [Math.max(0,s.np), s.cogs, s.exp], backgroundColor: ['#10b981','#ef4444','#f59e0b'], borderWidth: 2, borderColor: '#0a0c10' }]
-      },
-      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ color:'#9ca3af', font:{size:11} } } } }
-    });
-  }
-
-  // Payment mix
-  const cash = logs.filter(l => (l.paymentMethod||'CASH')==='CASH').reduce((s,l)=>s+Number(l.total||0),0);
-  const transfer = s.rev - cash;
-  destroyChart('paymentMix');
-  const ctxP = document.getElementById('chartPaymentMix');
-  if (ctxP) {
-    STATE.charts.paymentMix = new Chart(ctxP.getContext('2d'), {
-      type: 'doughnut',
-      data: {
-        labels: ['เงินสด','โอน'],
-        datasets: [{ data: [cash, transfer], backgroundColor: ['#10b981','#3b82f6'], borderWidth: 2, borderColor: '#0a0c10' }]
-      },
-      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ color:'#9ca3af', font:{size:11} } } } }
-    });
-  }
-}
-
-// ============ RENDER PRODUCT ============
-function renderProduct() {
-  const { logs } = getFiltered();
-  const stats = getProductStats(logs).sort((a,b) => b.rev - a.rev);
-  const { days } = getDateRange();
-
-  // ABC
-  let cum = 0;
-  const totalRev = stats.reduce((s,p)=>s+p.rev,0) || 1;
-  stats.forEach(p => {
-    cum += p.rev;
-    const ratio = cum / totalRev;
-    p.abc = ratio <= 0.8 ? 'A' : ratio <= 0.95 ? 'B' : 'C';
-  });
-
-  // Matrix
-  document.getElementById('productMatrixBody').innerHTML = stats.map((p,i) => {
-    const ri = getRecipeInfo(p.recipeType);
-    const status = p.vol===0 ? '<span class="badge badge-gray">ไม่ขาย</span>' : p.velocity < 1 ? '<span class="badge badge-amber">ช้า</span>' : '<span class="badge badge-green">ปกติ</span>';
-    return `<tr>
-      <td class="font-bold text-amber-400">#${i+1}</td>
-      <td><div class="font-semibold text-white text-xs">${esc(p.name)}</div></td>
-      <td>${ri.emoji} ${ri.label}</td>
-      <td class="num-cell font-bold">${num(p.vol)}</td>
-      <td class="num-cell text-emerald-400 font-bold">${money(p.rev)}</td>
-      <td class="num-cell" style="color:${p.profit>=0?'#10b981':'#ef4444'}">${money(p.profit)}</td>
-      <td class="num-cell">${pct(p.margin)}</td>
-      <td class="num-cell">${pct(p.share)}</td>
-      <td class="num-cell">${p.velocity.toFixed(1)}</td>
-      <td><span class="abc-${p.abc}">${p.abc}</span></td>
-      <td>${status}</td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="11" class="text-center py-8 text-gray-500">ไม่มีข้อมูล</td></tr>';
-
-  // Pareto chart
-  destroyChart('pareto');
-  const ctxPar = document.getElementById('chartPareto');
-  if (ctxPar && stats.length) {
-    let run = 0;
-    const labels = stats.slice(0,12).map(p => p.name.length>18 ? p.name.slice(0,16)+'…' : p.name);
-    const data = stats.slice(0,12).map(p => p.rev);
-    const cumData = data.map(v => { run += v; return (run/totalRev)*100; });
-    STATE.charts.pareto = new Chart(ctxPar.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels,
-        datasets: [
-          { type:'bar', label:'รายได้', data, backgroundColor:'rgba(16,185,129,0.6)', yAxisID:'y' },
-          { type:'line', label:'สะสม %', data:cumData, borderColor:'#f59e0b', backgroundColor:'transparent', yAxisID:'y1', tension:0.3 }
-        ]
-      },
-      options: {
-        responsive:true, maintainAspectRatio:false,
-        scales: {
-          y: { position:'left', ticks:{color:'#9ca3af'}, grid:{color:'rgba(255,255,255,0.05)'} },
-          y1: { position:'right', min:0, max:100, ticks:{color:'#f59e0b'}, grid:{display:false} },
-          x: { ticks:{color:'#9ca3af', font:{size:9}}, grid:{display:false} }
-        },
-        plugins: { legend:{ labels:{ color:'#9ca3af', font:{size:11} } } }
-      }
-    });
-  }
-  const aCount = stats.filter(p=>p.abc==='A').length;
-  document.getElementById('paretoNote').textContent = `สินค้ากลุ่ม A (${aCount} รายการ) สร้าง ~80% ของรายได้`;
-
-  // ABC summary
-  const groups = {A:[],B:[],C:[]};
-  stats.forEach(p => groups[p.abc].push(p));
-  document.getElementById('abcSummary').innerHTML = ['A','B','C'].map(g => {
-    const list = groups[g];
-    const rev = list.reduce((s,p)=>s+p.rev,0);
-    return `<div class="p-3 rounded-xl border border-white/5 bg-black/30">
-      <div class="flex justify-between items-center mb-2"><span class="abc-${g}">${g}</span><span class="text-xs text-gray-400">${list.length} รายการ · ${pct(totalRev>0?(rev/totalRev)*100:0)}</span></div>
-      <div class="text-xs text-gray-300 space-y-1">${list.slice(0,4).map(p=>`<div class="flex justify-between"><span>${esc(p.name)}</span><span class="text-emerald-400">${money(p.rev)}</span></div>`).join('')}${list.length>4?'<div class="text-gray-500">+ อีก '+(list.length-4)+' รายการ</div>':''}</div>
-    </div>`;
-  }).join('');
-
-  // Dead stock
-  const dead = stats.filter(p => p.vol === 0);
-  const slow = stats.filter(p => p.vol > 0 && p.velocity < 0.5).slice(0,6);
-  let html = '';
-  if (dead.length) {
-    html += `<div class="insight-box danger"><div class="font-bold text-sm mb-1">💤 Dead Stock (${dead.length})</div>${dead.map(p=>`<div class="text-xs flex justify-between"><span>${esc(p.name)}</span><span class="text-red-400">0 ขวด</span></div>`).join('')}</div>`;
-  }
-  if (slow.length) {
-    html += `<div class="insight-box warning"><div class="font-bold text-sm mb-1">🐌 ขายช้า (< 0.5 ขวด/วัน)</div>${slow.map(p=>`<div class="text-xs flex justify-between"><span>${esc(p.name)}</span><span>${p.velocity.toFixed(2)}/วัน</span></div>`).join('')}</div>`;
-  }
-  if (!html) html = '<div class="text-emerald-400 text-sm">✅ ไม่มี Dead Stock หรือสินค้าขายช้าในช่วงนี้</div>';
-  document.getElementById('deadStockBox').innerHTML = html;
-}
-
-// ============ RENDER TREND ============
-function renderTrend() {
-  const { logs, start, end } = getFiltered();
-  const { days } = getDateRange();
-
-  // Daily series
-  const byDay = {};
-  for (let d = new Date(start); d < end; d.setDate(d.getDate()+1)) {
-    const key = d.toISOString().slice(0,10);
-    byDay[key] = { rev:0, vol:0, date:new Date(d) };
-  }
-  logs.forEach(l => {
-    const key = new Date(l.timestamp).toISOString().slice(0,10);
-    if (byDay[key]) {
-      byDay[key].rev += Number(l.total||0);
-      byDay[key].vol += Number(l.qty||0);
-    }
-  });
-  const daysArr = Object.keys(byDay).sort();
-  const revData = daysArr.map(k => byDay[k].rev);
-  const volData = daysArr.map(k => byDay[k].vol);
-  const labels = daysArr.map(k => {
-    const d = new Date(k);
-    return d.getDate()+'/'+(d.getMonth()+1);
-  });
-
-  destroyChart('dailyTrend');
-  const ctxD = document.getElementById('chartDailyTrend');
-  if (ctxD) {
-    STATE.charts.dailyTrend = new Chart(ctxD.getContext('2d'), {
-      type: 'line',
-      data: {
-        labels,
-        datasets: [
-          { label:'รายได้', data:revData, borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.12)', fill:true, tension:0.3, yAxisID:'y' },
-          { label:'ปริมาณ', data:volData, borderColor:'#3b82f6', backgroundColor:'transparent', tension:0.3, yAxisID:'y1', borderDash:[4,4] }
-        ]
-      },
-      options: {
-        responsive:true, maintainAspectRatio:false,
-        interaction:{ mode:'index', intersect:false },
-        scales: {
-          y: { position:'left', ticks:{color:'#10b981'}, grid:{color:'rgba(255,255,255,0.05)'} },
-          y1: { position:'right', ticks:{color:'#3b82f6'}, grid:{display:false} },
-          x: { ticks:{color:'#9ca3af', font:{size:9}, maxTicksLimit:15}, grid:{display:false} }
-        },
-        plugins: { legend:{ labels:{ color:'#9ca3af' } } }
-      }
-    });
-  }
-
-  // Weekly aggregation
-  const byWeek = {};
-  daysArr.forEach(k => {
-    const d = new Date(k);
-    const weekStart = new Date(d);
-    weekStart.setDate(d.getDate() - ((d.getDay()+6)%7));
-    const wk = weekStart.toISOString().slice(0,10);
-    if (!byWeek[wk]) byWeek[wk] = { rev:0, vol:0 };
-    byWeek[wk].rev += byDay[k].rev;
-    byWeek[wk].vol += byDay[k].vol;
-  });
-  const weekKeys = Object.keys(byWeek).sort();
-  destroyChart('weeklyTrend');
-  const ctxW = document.getElementById('chartWeeklyTrend');
-  if (ctxW) {
-    STATE.charts.weeklyTrend = new Chart(ctxW.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels: weekKeys.map(k => { const d=new Date(k); return d.getDate()+'/'+(d.getMonth()+1); }),
-        datasets: [{ label:'รายได้/สัปดาห์', data: weekKeys.map(k=>byWeek[k].rev), backgroundColor:'rgba(16,185,129,0.6)', borderRadius:6 }]
-      },
-      options: {
-        responsive:true, maintainAspectRatio:false,
-        scales: { y:{ ticks:{color:'#9ca3af'}, grid:{color:'rgba(255,255,255,0.05)'} }, x:{ ticks:{color:'#9ca3af'}, grid:{display:false} } },
-        plugins: { legend:{ display:false } }
-      }
-    });
-  }
-
-  // Simple forecast (moving average last 7 days)
-  const last7 = revData.slice(-7);
-  const avg7 = last7.length ? last7.reduce((a,b)=>a+b,0)/last7.length : 0;
-  const forecast = [];
-  for (let i=1;i<=7;i++) forecast.push(Math.round(avg7 * (1 + (Math.random()*0.1-0.05)))); // slight noise for realism, or pure avg
-  // better: pure average
-  const pureForecast = Array(7).fill(Math.round(avg7));
-  document.getElementById('forecastBox').innerHTML = `
-    <div class="text-center py-2"><div class="text-3xl font-black text-purple-400">${money(avg7)}</div><div class="text-xs text-gray-500">คาดการณ์รายได้/วัน (เฉลี่ย 7 วันล่าสุด)</div></div>
-    <div class="metric-row"><span class="metric-label">พยากรณ์ 7 วัน</span><span class="metric-value text-emerald-400">${money(avg7*7)}</span></div>
-    <div class="metric-row"><span class="metric-label">พยากรณ์ 30 วัน</span><span class="metric-value text-cyan-400">${money(avg7*30)}</span></div>
-    <div class="text-[10px] text-gray-500 mt-2">* ใช้ Simple Moving Average จาก 7 วันล่าสุด</div>
-  `;
-
-  // Growth rates
-  const prev = getPrevPeriodStats();
-  const s = calcStats(logs, getFiltered().expenses);
-  const gRev = prev.rev>0 ? ((s.rev-prev.rev)/prev.rev)*100 : 0;
-  const gVol = prev.vol>0 ? ((s.vol-prev.vol)/prev.vol)*100 : 0;
-  document.getElementById('growthRatesBox').innerHTML = `
-    <div class="glass-card p-4 text-center"><div class="text-xs text-gray-400">MoM Revenue</div><div class="text-xl font-bold" style="color:${gRev>=0?'#10b981':'#ef4444'}">${gRev>=0?'+':''}${gRev.toFixed(1)}%</div></div>
-    <div class="glass-card p-4 text-center"><div class="text-xs text-gray-400">MoM Volume</div><div class="text-xl font-bold" style="color:${gVol>=0?'#10b981':'#ef4444'}">${gVol>=0?'+':''}${gVol.toFixed(1)}%</div></div>
-    <div class="glass-card p-4 text-center"><div class="text-xs text-gray-400">Avg Daily Rev</div><div class="text-xl font-bold text-emerald-400">${money(s.rev/days)}</div></div>
-    <div class="glass-card p-4 text-center"><div class="text-xs text-gray-400">Avg Daily Vol</div><div class="text-xl font-bold text-blue-400">${(s.vol/days).toFixed(1)}</div></div>
-  `;
-}
-
-// ============ RENDER KPI ============
-function renderKPI() {
-  const { logs, expenses } = getFiltered();
-  const s = calcStats(logs, expenses);
-  const { days } = getDateRange();
-  const prev = getPrevPeriodStats();
-
-  // Health score (0-100)
-  let score = 50;
-  if (s.nm > 20) score += 15; else if (s.nm > 10) score += 8; else if (s.nm < 0) score -= 20;
-  if (s.gm > 40) score += 10; else if (s.gm < 20) score -= 10;
-  const gRev = prev.rev>0 ? ((s.rev-prev.rev)/prev.rev)*100 : 0;
-  if (gRev > 10) score += 15; else if (gRev < -10) score -= 15;
-  if ((s.vol/days) > 15) score += 10;
-  score = Math.max(0, Math.min(100, score));
-  const scoreColor = score>=70?'#10b981':score>=45?'#f59e0b':'#ef4444';
-  const scoreLabel = score>=70?'แข็งแรง':score>=45?'ปานกลาง':'ต้องปรับปรุง';
-
-  document.getElementById('scorecardGrid').innerHTML = `
-    <div class="glass-card p-5 text-center col-span-1 md:col-span-1">
-      <div class="text-xs text-gray-400 mb-2">Business Health Score</div>
-      <div class="text-5xl font-black" style="color:${scoreColor}">${score}</div>
-      <div class="text-sm mt-1" style="color:${scoreColor}">${scoreLabel}</div>
-      <div class="progress-bar mt-3"><div class="progress-fill" style="width:${score}%;background:${scoreColor}"></div></div>
-    </div>
-    <div class="glass-card p-4 space-y-2">
-      <div class="metric-row"><span class="metric-label">Profitability</span><span class="metric-value" style="color:${s.nm>15?'#10b981':'#f59e0b'}">${s.nm>15?'ดี':'พอใช้'}</span></div>
-      <div class="metric-row"><span class="metric-label">Growth</span><span class="metric-value" style="color:${gRev>5?'#10b981':gRev<-5?'#ef4444':'#f59e0b'}">${gRev>5?'เติบโต':gRev<-5?'หดตัว':'คงที่'}</span></div>
-      <div class="metric-row"><span class="metric-label">Velocity</span><span class="metric-value">${(s.vol/days).toFixed(1)} ขวด/วัน</span></div>
-    </div>
-    <div class="glass-card p-4 space-y-2">
-      <div class="metric-row"><span class="metric-label">Gross Margin</span><span class="metric-value">${pct(s.gm)}</span></div>
-      <div class="metric-row"><span class="metric-label">Net Margin</span><span class="metric-value">${pct(s.nm)}</span></div>
-      <div class="metric-row"><span class="metric-label">Expense Ratio</span><span class="metric-value">${s.rev>0?pct((s.exp/s.rev)*100):'—'}</span></div>
-    </div>
-  `;
-
-  document.getElementById('salesKpiBox').innerHTML = `
-    <div class="metric-row"><span class="metric-label">Revenue</span><span class="metric-value text-emerald-400">${money(s.rev)}</span></div>
-    <div class="metric-row"><span class="metric-label">Volume</span><span class="metric-value">${num(s.vol)} ขวด</span></div>
-    <div class="metric-row"><span class="metric-label">Bills</span><span class="metric-value">${num(s.bills)}</span></div>
-    <div class="metric-row"><span class="metric-label">ATV</span><span class="metric-value text-cyan-400">${money(s.atv)}</span></div>
-    <div class="metric-row"><span class="metric-label">Velocity</span><span class="metric-value">${(s.vol/days).toFixed(2)} /วัน</span></div>
-  `;
-
-  document.getElementById('opsKpiBox').innerHTML = `
-    <div class="metric-row"><span class="metric-label">COGS</span><span class="metric-value text-red-400">${money(s.cogs)}</span></div>
-    <div class="metric-row"><span class="metric-label">Expenses</span><span class="metric-value text-red-400">${money(s.exp)}</span></div>
-    <div class="metric-row"><span class="metric-label">Gross Profit</span><span class="metric-value" style="color:${s.gp>=0?'#10b981':'#ef4444'}">${money(s.gp)}</span></div>
-    <div class="metric-row"><span class="metric-label">Net Profit</span><span class="metric-value" style="color:${s.np>=0?'#10b981':'#ef4444'}">${money(s.np)}</span></div>
-    <div class="metric-row"><span class="metric-label">Profit / ขวด</span><span class="metric-value">${s.vol>0?money(s.np/s.vol):'—'}</span></div>
-  `;
-
-  // Targets from config
-  const cfg = STATE.config || {};
-  const targetRev = Number(cfg.kpiTargetRevenue||50000);
-  const targetVol = Number(cfg.kpiTargetVolume||1500);
-  const targetProfit = Number(cfg.kpiTargetProfit||15000);
-  // scale targets by period days (assume monthly targets)
-  const scale = days / 30;
-  const tRev = targetRev * scale;
-  const tVol = targetVol * scale;
-  const tProf = targetProfit * scale;
-
-  function targetRow(label, actual, target, isMoney=true) {
-    const pctDone = target>0 ? Math.min(100, (actual/target)*100) : 0;
-    const col = pctDone>=100?'#10b981':pctDone>=70?'#f59e0b':'#ef4444';
-    return `<div>
-      <div class="flex justify-between text-xs mb-1"><span class="text-gray-400">${label}</span><span style="color:${col}">${isMoney?money(actual):num(actual)} / ${isMoney?money(target):num(target)} (${pctDone.toFixed(0)}%)</span></div>
-      <div class="progress-bar"><div class="progress-fill" style="width:${pctDone}%;background:${col}"></div></div>
-    </div>`;
-  }
-  document.getElementById('targetBox').innerHTML = targetRow('รายได้', s.rev, tRev) + targetRow('ปริมาณ', s.vol, tVol, false) + targetRow('กำไร', s.np, tProf);
-}
-
-// ============ RENDER PATTERN ============
-function renderPattern() {
-  const { logs } = getFiltered();
-
-  // Weekday
-  const byWd = [0,0,0,0,0,0,0]; // Sun-Sat
-  logs.forEach(l => {
-    byWd[new Date(l.timestamp).getDay()] += Number(l.qty||0);
-  });
-  const order = [1,2,3,4,5,6,0]; // Mon-Sun
-  const maxWd = Math.max(...byWd,1);
-  let heat = '<div class="grid grid-cols-8 gap-2 text-center text-xs">';
-  heat += '<div class="text-gray-500 font-semibold p-2">สินค้า</div>';
-  ['จ','อ','พ','พฤ','ศ','ส','อา'].forEach(d => heat += `<div class="text-gray-400 font-semibold p-2">${d}</div>`);
-  // overall row
-  heat += '<div class="text-left p-2 font-semibold text-white">รวมทุกสูตร</div>';
-  order.forEach(di => {
-    const v = byWd[di];
-    let cls = 'heat-cell';
-    if (v===0) cls += ' cold';
-    else if (v >= maxWd*0.8) cls += ' very-hot';
-    else if (v >= maxWd*0.5) cls += ' hot';
-    else if (v >= maxWd*0.25) cls += ' warm';
-    else cls += ' cold';
-    heat += `<div class="${cls}">${v||'-'}</div>`;
-  });
-  heat += '</div>';
-  document.getElementById('weekdayHeatmap').innerHTML = heat;
-
-  // Hourly
-  const byHour = Array(24).fill(0);
-  logs.forEach(l => {
-    byHour[new Date(l.timestamp).getHours()] += Number(l.qty||0);
-  });
-  destroyChart('hourly');
-  const ctxH = document.getElementById('chartHourly');
-  if (ctxH) {
-    STATE.charts.hourly = new Chart(ctxH.getContext('2d'), {
-      type: 'bar',
-      data: {
-        labels: Array.from({length:24},(_,i)=>i+':00'),
-        datasets: [{ label:'ขวด', data:byHour, backgroundColor:'rgba(59,130,246,0.6)', borderRadius:4 }]
-      },
-      options: {
-        responsive:true, maintainAspectRatio:false,
-        scales: { y:{ ticks:{color:'#9ca3af'}, grid:{color:'rgba(255,255,255,0.05)'} }, x:{ ticks:{color:'#9ca3af', font:{size:9}, maxTicksLimit:12}, grid:{display:false} } },
-        plugins: { legend:{ display:false } }
-      }
-    });
-  }
-
-  // Payment
-  const cash = logs.filter(l=>(l.paymentMethod||'CASH')==='CASH').reduce((s,l)=>s+Number(l.total||0),0);
-  const transfer = logs.reduce((s,l)=>s+Number(l.total||0),0) - cash;
-  destroyChart('payment');
-  const ctxPay = document.getElementById('chartPayment');
-  if (ctxPay) {
-    STATE.charts.payment = new Chart(ctxPay.getContext('2d'), {
-      type: 'doughnut',
-      data: {
-        labels: ['เงินสด','โอน'],
-        datasets: [{ data:[cash, Math.max(0,transfer)], backgroundColor:['#10b981','#3b82f6'], borderWidth:2, borderColor:'#0a0c10' }]
-      },
-      options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ color:'#9ca3af' } } } }
-    });
-  }
-}
-
-// ============ RENDER ADVANCED ============
-function renderAdvanced() {
-  const { logs, expenses } = getFiltered();
-  const stats = getProductStats(logs);
-  const s = calcStats(logs, expenses);
-  const { days } = getDateRange();
-
-  // HHI
-  const hhi = stats.reduce((sum,p) => sum + Math.pow(p.share,2), 0);
-  const hhiLevel = hhi>2500 ? 'สูง (พึ่งพาสินค้าเดียว)' : hhi>1500 ? 'ปานกลาง' : 'ต่ำ (กระจายดี)';
-  const hhiColor = hhi>2500 ? '#ef4444' : hhi>1500 ? '#f59e0b' : '#10b981';
-  document.getElementById('hhiBox').innerHTML = `
-    <div class="text-center py-2"><div class="text-4xl font-black" style="color:${hhiColor}">${hhi.toFixed(0)}</div><div class="text-xs text-gray-500">Herfindahl-Hirschman Index</div></div>
-    <div class="metric-row"><span class="metric-label">ระดับความเข้มข้น</span><span class="metric-value" style="color:${hhiColor}">${hhiLevel}</span></div>
-    <div class="text-[10px] text-gray-500 mt-2">HHI < 1500 = กระจายดี · 1500-2500 = ปานกลาง · > 2500 = เข้มข้นสูง</div>
-  `;
-
-  // Inventory metrics (simplified - need stock, use velocity inverse)
-  const avgDailyVol = s.vol / days;
-  const dsi = avgDailyVol > 0 ? (/* assume some stock */ 30) : 0; // placeholder if no stock
-  document.getElementById('inventoryBox').innerHTML = `
-    <div class="metric-row"><span class="metric-label">Avg Daily Sales</span><span class="metric-value">${avgDailyVol.toFixed(1)} ขวด</span></div>
-    <div class="metric-row"><span class="metric-label">Sales Velocity</span><span class="metric-value text-emerald-400">${avgDailyVol.toFixed(2)} /วัน</span></div>
-    <div class="metric-row"><span class="metric-label">Estimated DSI*</span><span class="metric-value">${dsi ? dsi.toFixed(0)+' วัน' : '—'}</span></div>
-    <div class="text-[10px] text-gray-500 mt-2">* Days Sales of Inventory ต้องการข้อมูลสต๊อกจริงจาก StockBalance</div>
-  `;
-
-  // Anomaly: days with rev > 2x avg or < 0.3x avg
-  const byDay = {};
-  logs.forEach(l => {
-    const k = new Date(l.timestamp).toISOString().slice(0,10);
-    byDay[k] = (byDay[k]||0) + Number(l.total||0);
-  });
-  const vals = Object.values(byDay);
-  const avg = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
-  const anomalies = Object.entries(byDay).filter(([k,v]) => v > avg*2.2 || (avg>0 && v < avg*0.25)).slice(0,8);
-  document.getElementById('anomalyBox').innerHTML = anomalies.length ? anomalies.map(([k,v]) => {
-    const isHigh = v > avg*2;
-    return `<div class="insight-box ${isHigh?'success':'warning'}"><div class="text-xs flex justify-between"><span>${fmtDate(k)}</span><span class="font-bold">${money(v)} ${isHigh?'🔥 สูงผิดปกติ':'❄️ ต่ำผิดปกติ'}</span></div></div>`;
-  }).join('') : '<div class="text-emerald-400 text-sm">✅ ไม่พบวันที่มีความผิดปกติชัดเจน</div>';
-
-  // Strategy recommendations
-  const recs = [];
-  if (s.nm < 10) recs.push({type:'danger', icon:'⚠️', title:'เพิ่ม Margin', text:'Net Margin ต่ำ ควรทบทวนต้นทุนวัตถุดิบหรือปรับราคาขาย'});
-  if (stats.filter(p=>p.abc==='A').length <= 1) recs.push({type:'warning', icon:'📦', title:'กระจายความเสี่ยง', text:'พึ่งพาสินค้าเดียวมาก ควรส่งเสริมสูตรอื่น'});
-  const dead = stats.filter(p=>p.vol===0);
-  if (dead.length) recs.push({type:'warning', icon:'💤', title:'จัดการ Dead Stock', text:`มี ${dead.length} สินค้าที่ไม่มียอดขาย ควรโปรโมทหรือลดสต๊อก`});
-  if (gRev > 15) recs.push({type:'success', icon:'🚀', title:'รักษาโมเมนตัม', text:'ยอดขายโตดี ควรรักษาคุณภาพและขยายช่องทาง'});
-  if (s.atv < 40) recs.push({type:'info', icon:'🧾', title:'เพิ่ม ATV', text:'มูลค่าต่อบิลยังต่ำ ลองแนะนำสินค้าคู่หรือ upsell'});
-  if (!recs.length) recs.push({type:'success', icon:'✅', title:'ภาพรวมดี', text:'ตัวชี้วัดหลักอยู่ในเกณฑ์ ควรรักษาและหาโอกาสขยาย'});
-
-  document.getElementById('strategyBox').innerHTML = recs.map(r =>
-    `<div class="insight-box ${r.type}"><div class="flex gap-2"><span class="text-lg">${r.icon}</span><div><div class="font-bold text-sm text-white">${r.title}</div><div class="text-xs text-gray-300 mt-0.5">${r.text}</div></div></div></div>`
-  ).join('');
-}
-
-// ============ RENDER ALL ============
-function renderAll() {
-  const { start, end, days } = getDateRange();
-  document.getElementById('headerRange').textContent = fmtDate(start) + ' – ' + fmtDate(new Date(end.getTime()-86400000)) + ' · ' + days + ' วัน';
-  renderOverview();
-  renderFinancial();
-  renderProduct();
-  renderTrend();
-  renderKPI();
-  renderPattern();
-  renderAdvanced();
-}
-
-// ============ SYNC ============
-async function syncData(force) {
-  if (STATE.isSyncing) return;
-  STATE.isSyncing = true;
-  document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> กำลังโหลด...';
+/* ---------- DATA LOADING ---------- */
+async function syncData() {
+  const icon = document.getElementById('syncIcon');
+  if (icon) icon.classList.add('fa-spin');
+  document.getElementById('syncStatus').innerHTML = '<span class="spinner mr-1"></span> กำลังโหลด...';
   try {
-    // Prefer API
     if (STATE.apiUrl) {
       const res = await fetch(STATE.apiUrl + '?action=GET_ALL&t=' + Date.now());
-      const data = await res.json();
+      const text = await res.text();
+      const data = JSON.parse(text);
       if (data.status === 'success' || data.logs) {
         STATE.logs = data.logs || [];
         STATE.expenses = data.expenses || [];
-        STATE.products = data.products || STATE.products;
-        STATE.config = data.config || STATE.config;
-        document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-cloud-check mr-1 text-emerald-400"></i> ออนไลน์ · ' + new Date().toLocaleTimeString('th-TH');
-        showToast('โหลดข้อมูลสำเร็จ');
-        renderAll();
-        STATE.isSyncing = false;
-        return;
-      }
-    }
-    // Fallback localStorage (from main POS)
-    const raw = localStorage.getItem('kratom_pos_data');
-    if (raw) {
-      const d = JSON.parse(raw);
-      STATE.logs = d.logs || [];
-      STATE.expenses = d.expenses || [];
-      STATE.products = d.products || STATE.products;
-      STATE.config = d.config || STATE.config;
-      document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-database mr-1"></i> Local · ' + new Date().toLocaleTimeString('th-TH');
-      renderAll();
+        STATE.products = data.products || [];
+        STATE.config = data.config || {};
+        try { localStorage.setItem('kratom_analytics_cache', JSON.stringify({ logs: STATE.logs, expenses: STATE.expenses, products: STATE.products, config: STATE.config, ts: Date.now() })); } catch(e){}
+        document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-cloud text-emerald-400 mr-1"></i> เชื่อมต่อ Google Sheets';
+        showToast('ซิงค์สำเร็จ');
+      } else throw new Error(data.message || 'API error');
     } else {
-      document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1 text-amber-400"></i> ไม่พบข้อมูล';
-      showToast('ไม่พบข้อมูล กรุณาเชื่อมต่อ API จากหน้า POS', 'error');
+      loadFromLocal();
     }
   } catch (e) {
-    console.error(e);
-    document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1 text-red-400"></i> เชื่อมต่อไม่ได้';
-    // try local
-    try {
-      const raw = localStorage.getItem('kratom_pos_data');
-      if (raw) {
-        const d = JSON.parse(raw);
-        STATE.logs = d.logs || [];
-        STATE.expenses = d.expenses || [];
-        STATE.products = d.products || [];
-        STATE.config = d.config || {};
-        renderAll();
-      }
-    } catch(e2){}
+    console.warn('[Analytics] API fail, fallback local', e);
+    loadFromLocal();
+    showToast('ใช้ข้อมูล Local / Cache', 'info');
   }
-  STATE.isSyncing = false;
+  if (icon) icon.classList.remove('fa-spin');
+  renderAll();
 }
 
-// ============ BOOT ============
-document.addEventListener('DOMContentLoaded', () => {
-  // seed default products if empty
-  if (!STATE.products.length) {
-    STATE.products = [
-      {id:'P1',name:'น้ำกระท่อมสูตรฝาแดง (1000ml)',recipeType:'RED',price:35,status:'ACTIVE'},
-      {id:'P2',name:'น้ำกระท่อมสูตร BM (1000ml)',recipeType:'BM',price:35,status:'ACTIVE'},
-      {id:'P3',name:'น้ำดิบ Original (1000ml)',recipeType:'ORIGINAL',price:25,status:'ACTIVE'}
-    ];
-  }
-  syncData();
-  // auto refresh every 3 min
-  setInterval(() => syncData(), 180000);
-});
+function loadFromLocal() {
+  try {
+    const raw = localStorage.getItem('kratom_pos_data') || localStorage.getItem('kratom_dashboard_cache_v5') || localStorage.getItem('kratom_analytics_cache');
+    if (raw) {
+      const d = JSON.parse(raw);
+      STATE.logs = d.logs || (d.data && d.data.logs) || [];
+      STATE.expenses = d.expenses || (d.data && d.data.expenses) || [];
+      STATE.products = d.products || (d.data && d.data.products) || [];
+      STATE.config = d.config || (d.data && d.data.config) || {};
+      document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-database text-amber-400 mr-1"></i> Local / Cache';
+      return;
+    }
+  } catch(e){}
+  document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400 mr-1"></i> ไม่มีข้อมูล';
+}
 
-console.log('%c🍃 KRATOM Advanced Analytics Pro ' + APP_VERSION, 'color:#10b981;font-size:16px;font-weight:bold');
-console.log('%cFinancial · Product · Trend · KPI · Pattern · Advanced', 'color:#6ee7b7;font-size:11px');
+/* ---------- PERIOD ---------- */
+function getRange(period, customStart, customEnd) {
+  const now = new Date();
+  let start, end = new Date(now.getTime() + 86400000);
+  if (customStart && customEnd) {
+    start = new Date(customStart);
+    end = new Date(customEnd);
+    if (end.getTime() === start.getTime()) end = new Date(start.getTime() + 86400000);
+  } else {
+    switch (period) {
+      case 'today': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+      case 'yesterday': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()-1); end = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
+      case '7days': start = new Date(now.getTime() - 7*86400000); break;
+      case 'thisWeek': {
+        const d = now.getDay();
+        const diff = d === 0 ? 6 : d - 1;
+        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
+        start.setHours(0,0,0,0);
+        break;
+      }
+      case 'thisMonth': start = new Date(now.getFullYear(), now.getMonth(), 1); break;
+      case 'lastMonth': start = new Date(now.getFullYear(), now.getMonth()-1, 1); end = new Date(now.getFullYear(), now.getMonth(), 1); break;
+      case '30days': start = new Date(now.getTime() - 30*86400000); break;
+      case '90days': start = new Date(now.getTime() - 90*86400000); break;
+      case 'all': start = new Date(0); break;
+      default: start = new Date(now.getFullYear(), now.getMonth(), 1);
+    }
+  }
+  return { start, end };
+}
+
+function setPeriod(p, el) {
+  STATE.period = p;
+  STATE.customStart = null;
+  STATE.customEnd = null;
+  document.querySelectorAll('.filter-chip[data-period]').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  renderAll();
+}
+
+function applyCustomPeriod() {
+  const f = document.getElementById('customFrom').value;
+  const t = document.getElementById('customTo').value;
+  if (!f || !t) { showToast('ระบุช่วงวันที่', 'error'); return; }
+  STATE.period = 'custom';
+  STATE.customStart = f;
+  STATE.customEnd = t;
+  document.querySelectorAll('.filter-chip[data-period]').forEach(b => b.classList.remove('active'));
+  renderAll();
+  showToast('กรองช่วงกำหนดเอง');
+}
+
+function filteredSales() {
+  const { start, end } = getRange(STATE.period, STATE.customStart, STATE.customEnd);
+  return (STATE.logs || []).filter(l => l.type === 'OUT' && new Date(l.timestamp) >= start && new Date(l.timestamp) < end);
+}
+function filteredExpenses() {
+  const { start, end } = getRange(STATE.period, STATE.customStart, STATE.customEnd);
+  return (STATE.expenses || []).filter(e => new Date(e.timestamp) >= start && new Date(e.timestamp) < end);
+}
+
+function getUnitCost(rt) {
+  const c = STATE.config || {};
+  const lc = Number(c.costLeaves || 100);
+  const r = Number(c.ratio || 25);
+  const e = Number(c.extractPercent || 80) / 100;
+  const lb = (1 / (r * e)) * lc;
+  const bc = Number(c.costBottle || 5);
+  const hc = Number(c.costHidden || 4);
+  if (rt === 'RED') return lb + bc + hc + (20/60)*Number(c.costSyrupRed||54) + (1/3)*Number(c.costCokeRed||26);
+  if (rt === 'ORIGINAL') return lb + bc + hc;
+  return lb + bc + hc + (20/60)*Number(c.costSyrupBm||34) + (1/3)*Number(c.costCokeBm||26) + 3.33*Number(c.costPlumBm||1);
+}
+
+function getStock(name, id) {
+  let inQ = 0, outQ = 0;
+  (STATE.logs || []).forEach(l => {
+    if (l.productName === name) {
+      if (l.type === 'IN') inQ += Number(l.qty||0);
+      if (l.type === 'OUT') outQ += Number(l.qty||0);
+    }
+  });
+  return inQ - outQ;
+}
+
+/* ---------- RENDER ---------- */
+function renderAll() {
+  const sales = filteredSales();
+  const exps = filteredExpenses();
+  const rev = sales.reduce((s,l) => s + Number(l.total||0), 0);
+  const vol = sales.reduce((s,l) => s + Number(l.qty||0), 0);
+  const bills = sales.length;
+  let cogs = 0;
+  sales.forEach(l => { cogs += Number(l.qty||0) * getUnitCost(l.recipeType || 'RED'); });
+  const exp = exps.reduce((s,e) => s + Number(e.amount||0), 0);
+  const gp = rev - cogs;
+  const np = gp - exp;
+  const days = Math.max(1, Math.ceil((getRange(STATE.period, STATE.customStart, STATE.customEnd).end - getRange(STATE.period, STATE.customStart, STATE.customEnd).start) / 86400000));
+
+  // Overview
+  document.getElementById('ovRev').textContent = money(rev);
+  document.getElementById('ovRevSub').textContent = money(rev/days) + ' / วัน';
+  document.getElementById('ovVol').textContent = num(vol);
+  document.getElementById('ovVolSub').textContent = (vol/days).toFixed(1) + ' ขวด/วัน';
+  document.getElementById('ovProfit').textContent = money(np);
+  document.getElementById('ovProfitSub').textContent = rev > 0 ? pct((np/rev)*100) + ' margin' : '—';
+  document.getElementById('ovBills').textContent = num(bills);
+  document.getElementById('ovBillsSub').textContent = bills > 0 ? money(rev/bills) + ' ATV' : '—';
+
+  renderCharts(sales, rev, vol);
+  renderPnL(rev, cogs, gp, exp, np);
+  renderBreakEven(rev, vol, cogs, exp);
+  renderRatios(rev, vol, cogs, exp, bills);
+  renderABC(sales);
+  renderVelocity(sales, days);
+  renderTopAndDead(sales);
+  renderGrowth(sales, days);
+  renderKPI(rev, vol, np);
+  renderHealth(rev, vol, np, gp, bills, days);
+  renderInsights(rev, vol, np, gp, cogs, exp, sales, days);
+}
+
+function destroyChart(key) {
+  if (STATE.charts[key]) { try { STATE.charts[key].destroy(); } catch(e){} STATE.charts[key] = null; }
+}
+
+function renderCharts(sales, rev, vol) {
+  // Daily revenue
+  const byDay = {};
+  sales.forEach(l => {
+    const d = new Date(l.timestamp);
+    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    if (!byDay[k]) byDay[k] = 0;
+    byDay[k] += Number(l.total||0);
+  });
+  const daysSorted = Object.keys(byDay).sort();
+  const last30 = daysSorted.slice(-30);
+  destroyChart('revDaily');
+  const ctx1 = document.getElementById('chartRevenueDaily');
+  if (ctx1) {
+    STATE.charts.revDaily = new Chart(ctx1.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: last30.map(k => { const p = k.split('-'); return p[2]+'/'+p[1]; }),
+        datasets: [{ label: 'รายได้', data: last30.map(k => byDay[k]), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,.15)', fill: true, tension: 0.35, borderWidth: 2, pointRadius: 2 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }, y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+    });
+  }
+
+  // Recipe share
+  const byRecipe = { RED: 0, BM: 0, ORIGINAL: 0 };
+  sales.forEach(l => {
+    const rt = l.recipeType || 'RED';
+    if (byRecipe[rt] !== undefined) byRecipe[rt] += Number(l.total||0);
+    else byRecipe[rt] = Number(l.total||0);
+  });
+  destroyChart('recipe');
+  const ctx2 = document.getElementById('chartRecipeShare');
+  if (ctx2) {
+    STATE.charts.recipe = new Chart(ctx2.getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: ['ฝาแดง', 'BM', 'Original'],
+        datasets: [{ data: [byRecipe.RED, byRecipe.BM, byRecipe.ORIGINAL], backgroundColor: ['#ef4444', '#f59e0b', '#9ca3af'], borderWidth: 0 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 11 } } } } }
+    });
+  }
+
+  // Cashflow (simple daily net)
+  const cashByDay = {};
+  sales.forEach(l => {
+    const d = new Date(l.timestamp);
+    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    if (!cashByDay[k]) cashByDay[k] = { in: 0, out: 0 };
+    cashByDay[k].in += Number(l.total||0);
+  });
+  filteredExpenses().forEach(e => {
+    const d = new Date(e.timestamp);
+    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    if (!cashByDay[k]) cashByDay[k] = { in: 0, out: 0 };
+    cashByDay[k].out += Number(e.amount||0);
+  });
+  const cashDays = Object.keys(cashByDay).sort().slice(-20);
+  destroyChart('cash');
+  const ctx3 = document.getElementById('chartCashflow');
+  if (ctx3) {
+    STATE.charts.cash = new Chart(ctx3.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: cashDays.map(k => { const p = k.split('-'); return p[2]+'/'+p[1]; }),
+        datasets: [
+          { label: 'เข้า', data: cashDays.map(k => cashByDay[k].in), backgroundColor: 'rgba(16,185,129,.7)' },
+          { label: 'ออก', data: cashDays.map(k => -cashByDay[k].out), backgroundColor: 'rgba(239,68,68,.7)' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#9ca3af', font: { size: 10 } } } }, scales: { x: { stacked: true, ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { display: false } }, y: { stacked: true, ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+    });
+  }
+
+  // Monthly trend (last 6 months)
+  const byMonth = {};
+  (STATE.logs || []).filter(l => l.type === 'OUT').forEach(l => {
+    const d = new Date(l.timestamp);
+    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+    if (!byMonth[k]) byMonth[k] = 0;
+    byMonth[k] += Number(l.total||0);
+  });
+  const months = Object.keys(byMonth).sort().slice(-6);
+  destroyChart('monthly');
+  const ctx4 = document.getElementById('chartMonthlyTrend');
+  if (ctx4) {
+    STATE.charts.monthly = new Chart(ctx4.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: months.map(k => { const p = k.split('-'); return MONTHS[Number(p[1])-1] + ' ' + (Number(p[0])+543).toString().slice(-2); }),
+        datasets: [{ label: 'รายได้', data: months.map(k => byMonth[k]), backgroundColor: 'rgba(16,185,129,.65)', borderRadius: 6 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+    });
+  }
+
+  // Weekday pattern
+  const byWd = [0,0,0,0,0,0,0];
+  sales.forEach(l => { byWd[new Date(l.timestamp).getDay()] += Number(l.total||0); });
+  destroyChart('weekday');
+  const ctx5 = document.getElementById('chartWeekday');
+  if (ctx5) {
+    STATE.charts.weekday = new Chart(ctx5.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: DAYS,
+        datasets: [{ label: 'รายได้', data: byWd, backgroundColor: ['#6b7280','#10b981','#3b82f6','#8b5cf6','#f59e0b','#ef4444','#06b6d4'], borderRadius: 6 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#9ca3af' }, grid: { display: false } }, y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+    });
+  }
+
+  // Market share pie (same as recipe for now)
+  destroyChart('ms');
+  const ctx6 = document.getElementById('chartMarketShare');
+  if (ctx6) {
+    STATE.charts.ms = new Chart(ctx6.getContext('2d'), {
+      type: 'pie',
+      data: {
+        labels: ['ฝาแดง', 'BM', 'Original'],
+        datasets: [{ data: [byRecipe.RED, byRecipe.BM, byRecipe.ORIGINAL], backgroundColor: ['#ef4444', '#f59e0b', '#9ca3af'], borderWidth: 0 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 10 } } } } }
+    });
+  }
+}
+
+function renderPnL(rev, cogs, gp, exp, np) {
+  document.getElementById('pnlRev').textContent = money(rev);
+  document.getElementById('pnlCogs').textContent = '-' + money(cogs);
+  document.getElementById('pnlGP').textContent = money(gp);
+  document.getElementById('pnlGP').className = gp >= 0 ? 'font-bold text-emerald-400' : 'font-bold text-red-400';
+  document.getElementById('pnlExp').textContent = '-' + money(exp);
+  document.getElementById('pnlNP').textContent = money(np);
+  document.getElementById('pnlGM').textContent = rev > 0 ? pct((gp/rev)*100) : '—';
+  document.getElementById('pnlNM').textContent = rev > 0 ? pct((np/rev)*100) : '—';
+  document.getElementById('pnlER').textContent = rev > 0 ? pct((exp/rev)*100) : '—';
+}
+
+function renderBreakEven(rev, vol, cogs, exp) {
+  const avgPrice = vol > 0 ? rev / vol : 35;
+  const avgCost = vol > 0 ? cogs / vol : 15;
+  const cm = avgPrice - avgCost;
+  const fixed = Math.max(0, exp);
+  const beUnits = cm > 0 ? Math.ceil(fixed / cm) : 0;
+  const beRev = beUnits * avgPrice;
+  const mos = rev > 0 && beRev > 0 ? Math.max(0, ((rev - beRev) / rev) * 100) : 100;
+  document.getElementById('beUnits').textContent = num(beUnits);
+  document.getElementById('beRev').textContent = money(beRev);
+  document.getElementById('beCM').textContent = money(cm);
+  document.getElementById('beMOS').textContent = pct(mos);
+  document.getElementById('beMOS').style.color = mos > 30 ? '#10b981' : mos > 10 ? '#f59e0b' : '#ef4444';
+  document.getElementById('beFixed').textContent = money(fixed);
+}
+
+function renderRatios(rev, vol, cogs, exp, bills) {
+  const asp = vol > 0 ? rev / vol : 0;
+  const auc = vol > 0 ? cogs / vol : 0;
+  document.getElementById('rASP').textContent = money(asp);
+  document.getElementById('rAUC').textContent = money(auc);
+  document.getElementById('rUP').textContent = money(asp - auc);
+  document.getElementById('rATV').textContent = bills > 0 ? money(rev / bills) : '—';
+  document.getElementById('rCOGS').textContent = rev > 0 ? pct((cogs/rev)*100) : '—';
+  document.getElementById('rOPEX').textContent = rev > 0 ? pct((exp/rev)*100) : '—';
+}
+
+function renderABC(sales) {
+  const byProd = {};
+  sales.forEach(l => {
+    const n = l.productName || 'Unknown';
+    if (!byProd[n]) byProd[n] = 0;
+    byProd[n] += Number(l.total||0);
+  });
+  const total = Object.values(byProd).reduce((a,b)=>a+b,0) || 1;
+  const sorted = Object.entries(byProd).sort((a,b)=>b[1]-a[1]);
+  let cum = 0;
+  const tbody = document.querySelector('#abcTable tbody');
+  tbody.innerHTML = '';
+  sorted.forEach(([name, val]) => {
+    cum += val;
+    const p = (val / total) * 100;
+    const cp = (cum / total) * 100;
+    let cls = 'C', clsHtml = '<span class="abc-C">C</span>';
+    if (cp <= 80) { cls = 'A'; clsHtml = '<span class="abc-A">A</span>'; }
+    else if (cp <= 95) { cls = 'B'; clsHtml = '<span class="abc-B">B</span>'; }
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="text-white font-medium truncate max-w-[140px]">${esc(name)}</td><td class="num">${money(val)}</td><td class="num">${p.toFixed(1)}%</td><td class="num">${cp.toFixed(1)}%</td><td>${clsHtml}</td>`;
+    tbody.appendChild(tr);
+  });
+  if (sorted.length === 0) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500 py-6">ไม่มีข้อมูล</td></tr>';
+}
+
+function renderVelocity(sales, days) {
+  const byProd = {};
+  sales.forEach(l => {
+    const n = l.productName || 'Unknown';
+    if (!byProd[n]) byProd[n] = { qty: 0, rev: 0, rt: l.recipeType || 'RED' };
+    byProd[n].qty += Number(l.qty||0);
+    byProd[n].rev += Number(l.total||0);
+  });
+  const tbody = document.querySelector('#velTable tbody');
+  tbody.innerHTML = '';
+  Object.entries(byProd).sort((a,b)=>b[1].qty-a[1].qty).forEach(([name, d]) => {
+    const vel = d.qty / days;
+    const unitCost = getUnitCost(d.rt);
+    const price = d.qty > 0 ? d.rev / d.qty : 0;
+    const unitProfit = price - unitCost;
+    const contrib = unitProfit * d.qty;
+    const stock = getStock(name);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="text-white font-medium truncate max-w-[120px]">${esc(name)}</td><td class="num">${vel.toFixed(1)}</td><td class="num text-emerald-400">${money(unitProfit)}</td><td class="num">${money(contrib)}</td><td class="num ${stock<=5?'text-red-400':stock<=15?'text-amber-400':'text-emerald-400'}">${stock}</td>`;
+    tbody.appendChild(tr);
+  });
+  if (Object.keys(byProd).length === 0) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500 py-6">ไม่มีข้อมูล</td></tr>';
+}
+
+function renderTopAndDead(sales) {
+  const byProd = {};
+  sales.forEach(l => {
+    const n = l.productName || 'Unknown';
+    if (!byProd[n]) byProd[n] = 0;
+    byProd[n] += Number(l.total||0);
+  });
+  const top = Object.entries(byProd).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const topEl = document.getElementById('topProducts');
+  topEl.innerHTML = top.length ? top.map((t,i) => `<div class="flex justify-between items-center text-sm py-1.5 border-b border-white/5"><span>${['🥇','🥈','🥉','4️⃣','5️⃣'][i]} ${esc(t[0])}</span><span class="font-bold text-emerald-400">${money(t[1])}</span></div>`).join('') : '<div class="text-gray-500 text-sm">ไม่มีข้อมูล</div>';
+
+  const soldNames = new Set(sales.map(l => l.productName));
+  const dead = (STATE.products || []).filter(p => !soldNames.has(p.name));
+  const deadEl = document.getElementById('deadStock');
+  deadEl.innerHTML = dead.length ? dead.map(p => {
+    const s = getStock(p.name, p.id);
+    return `<div class="flex justify-between items-center text-sm py-1.5 border-b border-white/5"><span class="text-gray-300">${esc(p.name)}</span><span class="text-red-400 font-bold">${s} ขวด</span></div>`;
+  }).join('') : '<div class="text-emerald-400 text-sm">✅ ไม่มี Dead Stock</div>';
+}
+
+function renderGrowth(sales, days) {
+  const now = new Date();
+  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const lastMonthStart = new Date(now.getFullYear(), now.getMonth()-1, 1);
+  const lastMonthEnd = thisMonthStart;
+  const thisWeekStart = (() => { const d = now.getDay(); const diff = d===0?6:d-1; return new Date(now.getFullYear(), now.getMonth(), now.getDate()-diff); })();
+  const lastWeekStart = new Date(thisWeekStart.getTime() - 7*86400000);
+
+  const sum = (from, to) => (STATE.logs||[]).filter(l => l.type==='OUT' && new Date(l.timestamp)>=from && new Date(l.timestamp)<to).reduce((s,l)=>s+Number(l.total||0),0);
+  const tm = sum(thisMonthStart, new Date(now.getTime()+86400000));
+  const lm = sum(lastMonthStart, lastMonthEnd);
+  const tw = sum(thisWeekStart, new Date(now.getTime()+86400000));
+  const lw = sum(lastWeekStart, thisWeekStart);
+  const mom = lm > 0 ? ((tm - lm) / lm) * 100 : 0;
+  const wow = lw > 0 ? ((tw - lw) / lw) * 100 : 0;
+  const vol = sales.reduce((s,l)=>s+Number(l.qty||0),0);
+
+  const elMoM = document.getElementById('gMoM');
+  elMoM.textContent = (mom>=0?'+':'') + mom.toFixed(1) + '%';
+  elMoM.style.color = mom >= 0 ? '#10b981' : '#ef4444';
+  const elWoW = document.getElementById('gWoW');
+  elWoW.textContent = (wow>=0?'+':'') + wow.toFixed(1) + '%';
+  elWoW.style.color = wow >= 0 ? '#10b981' : '#ef4444';
+  document.getElementById('gADR').textContent = money(sales.reduce((s,l)=>s+Number(l.total||0),0) / days);
+  document.getElementById('gVel').textContent = (vol / days).toFixed(1);
+}
+
+function renderKPI(rev, vol, np) {
+  const c = STATE.config || {};
+  const tRev = Number(c.kpiTargetRevenue || 50000);
+  const tVol = Number(c.kpiTargetVolume || 1500);
+  const tProfit = Number(c.kpiTargetProfit || 15000);
+  const pRev = Math.min(100, (rev / tRev) * 100);
+  const pVol = Math.min(100, (vol / tVol) * 100);
+  const pProfit = Math.min(100, (np / tProfit) * 100);
+  document.getElementById('kpiRevLabel').textContent = money(rev) + ' / ' + money(tRev);
+  document.getElementById('kpiRevBar').style.width = pRev + '%';
+  document.getElementById('kpiVolLabel').textContent = num(vol) + ' / ' + num(tVol);
+  document.getElementById('kpiVolBar').style.width = pVol + '%';
+  document.getElementById('kpiProfitLabel').textContent = money(np) + ' / ' + money(tProfit);
+  document.getElementById('kpiProfitBar').style.width = Math.max(0, pProfit) + '%';
+}
+
+function renderHealth(rev, vol, np, gp, bills, days) {
+  let score = 50;
+  const nm = rev > 0 ? (np / rev) * 100 : 0;
+  const gm = rev > 0 ? (gp / rev) * 100 : 0;
+  const vel = vol / days;
+  if (nm > 25) score += 15; else if (nm > 10) score += 8; else if (nm < 0) score -= 20;
+  if (gm > 50) score += 12; else if (gm > 35) score += 6;
+  if (vel > 15) score += 10; else if (vel > 8) score += 5; else if (vel < 3) score -= 10;
+  if (bills > 20) score += 8;
+  score = Math.max(0, Math.min(100, score));
+  const el = document.getElementById('healthScore');
+  el.textContent = Math.round(score);
+  el.style.color = score >= 70 ? '#10b981' : score >= 45 ? '#f59e0b' : '#ef4444';
+  document.getElementById('healthLabel').textContent = score >= 70 ? 'แข็งแรงดี' : score >= 45 ? 'ปานกลาง ต้องเฝ้าระวัง' : 'อ่อนแอ ต้องปรับปรุง';
+  document.getElementById('healthBreakdown').innerHTML = `
+    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Net Margin</div><div class="font-bold ${nm>=0?'text-emerald-400':'text-red-400'}">${pct(nm)}</div></div>
+    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Gross Margin</div><div class="font-bold text-emerald-400">${pct(gm)}</div></div>
+    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Velocity</div><div class="font-bold text-blue-400">${vel.toFixed(1)}/วัน</div></div>
+    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Bills</div><div class="font-bold text-purple-400">${bills}</div></div>
+  `;
+
+  // Scorecard items
+  const items = [
+    { label: 'รายได้', value: money(rev), color: '#10b981' },
+    { label: 'กำไรสุทธิ', value: money(np), color: np>=0?'#10b981':'#ef4444' },
+    { label: 'Gross Margin', value: pct(gm), color: '#3b82f6' },
+    { label: 'Net Margin', value: pct(nm), color: nm>=0?'#10b981':'#ef4444' },
+    { label: 'ปริมาณ', value: num(vol)+' ขวด', color: '#8b5cf6' },
+    { label: 'Velocity', value: vel.toFixed(1)+'/วัน', color: '#06b6d4' },
+    { label: 'ATV', value: bills>0?money(rev/bills):'—', color: '#f59e0b' },
+    { label: 'Health Score', value: Math.round(score)+'/100', color: score>=70?'#10b981':score>=45?'#f59e0b':'#ef4444' }
+  ];
+  document.getElementById('scorecardGrid').innerHTML = items.map(i => `
+    <div class="bg-black/30 border border-white/5 rounded-xl p-3 text-center">
+      <div class="text-[10px] text-gray-500">${i.label}</div>
+      <div class="text-lg font-bold mt-1" style="color:${i.color}">${i.value}</div>
+    </div>
+  `).join('');
+}
+
+function renderInsights(rev, vol, np, gp, cogs, exp, sales, days) {
+  const insights = [];
+  const nm = rev > 0 ? (np / rev) * 100 : 0;
+  const gm = rev > 0 ? (gp / rev) * 100 : 0;
+  const vel = vol / days;
+
+  if (nm < 0) insights.push({ type: 'danger', text: 'ขาดทุนสุทธิในงวดนี้ ต้องลดต้นทุนหรือเพิ่มยอดขายทันที' });
+  else if (nm < 10) insights.push({ type: 'warning', text: 'Net Margin ต่ำกว่า 10% — พิจารณาปรับราคาหรือลดค่าใช้จ่าย' });
+  else if (nm > 25) insights.push({ type: 'success', text: 'Net Margin สูงกว่า 25% — สุขภาพกำไรดีเยี่ยม' });
+
+  if (gm < 35) insights.push({ type: 'warning', text: 'Gross Margin ต่ำ — ตรวจสอบต้นทุนวัตถุดิบและสูตรผสม' });
+  else if (gm > 55) insights.push({ type: 'success', text: 'Gross Margin แข็งแรง (>55%)' });
+
+  if (vel < 5) insights.push({ type: 'warning', text: 'ความเร็วขายช้า (<5 ขวด/วัน) — ควรทำโปรโมชันหรือขยายช่องทาง' });
+  else if (vel > 20) insights.push({ type: 'success', text: 'ความเร็วขายสูงมาก — เตรียมสต๊อกให้เพียงพอ' });
+
+  const byRecipe = {};
+  sales.forEach(l => {
+    const rt = l.recipeType || 'RED';
+    byRecipe[rt] = (byRecipe[rt] || 0) + Number(l.qty||0);
+  });
+  const topRecipe = Object.entries(byRecipe).sort((a,b)=>b[1]-a[1])[0];
+  if (topRecipe) insights.push({ type: 'info', text: `สูตรขายดีที่สุด: ${topRecipe[0]} (${topRecipe[1]} ขวด)` });
+
+  if (exp > rev * 0.3 && rev > 0) insights.push({ type: 'danger', text: 'ค่าใช้จ่ายสูงกว่า 30% ของรายได้ — ควรควบคุม OpEx' });
+
+  const list = document.getElementById('insightsList');
+  list.innerHTML = insights.length ? insights.map(i => `<div class="insight-box ${i.type}"><div class="text-sm text-gray-200">${i.text}</div></div>`).join('') : '<div class="text-gray-500 text-sm">ยังไม่มี insights เพียงพอ</div>';
+
+  // Executive summary
+  const exec = document.getElementById('execSummary');
+  exec.innerHTML = `
+    <p>ในช่วงที่เลือก ธุรกิจมียอดขาย <strong class="text-emerald-400">${money(rev)}</strong> จากปริมาณ <strong>${num(vol)} ขวด</strong> (${bills} บิล) กำไรสุทธิอยู่ที่ <strong class="${np>=0?'text-emerald-400':'text-red-400'}">${money(np)}</strong> (Net Margin ${pct(nm)}).</p>
+    <p>Gross Margin ${pct(gm)} · ความเร็วขายเฉลี่ย ${vel.toFixed(1)} ขวด/วัน · ค่าใช้จ่าย ${money(exp)}.</p>
+    <p class="text-gray-400 text-xs mt-2">ข้อมูลคำนวณจาก Logs + Expenses + Config ต้นทุนในระบบ · อัปเดตแบบเรียลไทม์เมื่อซิงค์</p>
+  `;
+}
+
+/* ---------- BOOT ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('%c🍃 Advanced Analytics ' + APP_VERSION, 'color:#10b981;font-size:16px;font-weight:bold');
+  syncData();
+});
 </script>
 </body>
 </html>
