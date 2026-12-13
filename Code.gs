@@ -1478,6 +1478,13 @@ function verifyLineSignature(e, channelSecret) {
 }
 
 function handleTextMessage(event) {
+  // 🔽 แทรก 2 บรรทัดนี้ที่บรรทัดแรกของฟังก์ชัน 🔽
+  const _qrReply = QR_handleMessage(event.message.text);
+  if (_qrReply) {
+    QR_replyMessage(event.replyToken, _qrReply);
+    return; // หยุดทำงาน ไม่ต้องไปเช็คคำสั่งอื่นต่อ
+  }
+  // 🔼 สิ้นสุดส่วนที่เพิ่ม 🔼
   const userId = event.source.userId;
   const replyToken = event.replyToken;
   const userText = (event.message.text || '').trim();
