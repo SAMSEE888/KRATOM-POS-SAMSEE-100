@@ -7193,3 +7193,463 @@ function checkFunctions() {
 }
 
 console.log('🍃 KRATOM POS v' + CONFIG.VERSION + ' — Part 3.5 loaded (Advanced KPIs, Triggers, Install)');
+
+// ============================================================================
+// 📌 [ADDON] LINE OA QUICK REPLY — v16.0.3-QUICKREPLY
+// ============================================================================
+// คำสั่ง: ต่อท้ายไฟล์ Code.gs เดิม (ห้ามลบ/แก้ของเดิม)
+// ฟีเจอร์: ปุ่ม Quick Reply 4 ปุ่ม (สต๊อก / วันนี้ / เมื่อวาน / เดือนนี้)
+// จุดเชื่อมต่อ: เรียก QR_hookWebhook(data) ที่ต้น handleLineWebhook เดิม
+// ============================================================================
+
+// ============================================================================
+// 🧩 SECTION 1 — CONFIG & DEFINITIONS
+// ============================================================================
+const QR_CONFIG = {
+  VERSION: 'v16.0.3-QUICKREPLY',
+  COMMANDS: {
+    STOCK:     ['สต๊อก', '/สต๊อก', 'stock', '/stock'],
+    TODAY:     ['วันนี้', '/วันนี้', 'today', '/today'],
+    YESTERDAY: ['เมื่อวาน', '/เมื่อวาน', 'yesterday', '/yesterday'],
+    THISMONTH: ['เดือนนี้', '/เดือนนี้', 'thismonth', '/thismonth', 'month', '/month']
+  },
+  BUTTONS: [
+    { id: 'STOCK',     label: '📦 สต๊อก',   text: '/สต๊อก' },
+    { id: 'TODAY',     label: '📊 วันนี้',   text: '/วันนี้' },
+    { id: 'YESTERDAY', label: '📉 เมื่อวาน', text: '/เมื่อวาน' },
+    { id: 'THISMONTH', label: '📈 เดือนนี้', text: '/เดือนนี้' }
+  ]
+};
+
+// ============================================================================
+// 🧩 SECTION 2 — QUICK REPLY BUILDER & MATCHER
+// ============================================================================
+function QR_buildQuickReply() {
+  return {
+    items: QR_CONFIG.BUTTONS.map(btn => ({
+      type: 'action',
+      action: {
+        type: 'message',
+        label: btn.label.substring(0, 20),
+        text: btn.text
+      }
+    }))
+  };
+}
+
+function QR_matchCommand(messageText) {
+  if (!messageText) return null;
+  const txt = String(messageText).trim().toLowerCase();
+  for (const key in QR_CONFIG.COMMANDS) {
+    const aliases = QR_CONFIG.COMMANDS[key];
+    if (aliases.some(a => a.toLowerCase() === txt)) return key;
+  }
+  return null;
+}
+
+function QR_buildGreetingFlex() {
+  const body = [
+    '🍃 KRATOM POS — Quick Actions',
+    '━━━━━━━━━━━━━━━━━━',
+    'กดปุ่มด้านล่างเพื่อดูข้อมูลได้ทันที',
+    '',
+    '📦 สต๊อก — ดูจำนวนคงเหลือทุกสินค้า',
+    '📊 วันนี้ — สรุปยอดขายวันนี้',
+    '📉 เมื่อวาน — สรุปยอดขายเมื่อวาน',
+    '📈 เดือนนี้ — สรุปยอดขายเดือนนี้'
+  ].join('\n');
+  return {
+    type: 'text',
+    text: body,
+    quickReply: QR_buildQuickReply()
+  };
+}
+
+// ============================================================================
+// 🧩 SECTION 3 — DATE RANGE HELPERS
+// ============================================================================
+function QR_getDateRange(key) {
+  const tz = Session.getScriptTimeZone();
+  const now = new Date();
+
+  if (key === 'TODAY') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const end   = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    return { start, end, label: 'วันนี้ ' + Utilities.formatDate(now, tz, 'd MMM yyyy') };
+  }
+
+  if (key === 'YESTERDAY') {
+    const y = new Date(now.getTime() - 86400000);
+    const start = new Date(y.getFullYear(), y.getMonth(), y.getDate(), 0, 0, 0, 0);
+    const end   = new Date(y.getFullYear(), y.getMonth(), y.getDate(), 23, 59, 59, 999);
+    return { start, end, label: 'เมื่อวาน ' + Utilities.formatDate(y, tz, 'd MMM yyyy') };
+  }
+
+  if (key === 'THISMONTH') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const end   = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    return { start, end, label: 'เดือนนี้ ' + Utilities.formatDate(now, tz, 'MMMM yyyy') };
+  }
+
+  return QR_getDateRange('TODAY');
+}
+
+// ============================================================================
+// 🧩 SECTION 4 — AGGREGATORS (อ่าน Sheets ตรง)
+// ============================================================================
+function QR_aggregateSales(startDate, endDate) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const logs = readSheetAsObjects(ss, CONFIG.SHEET_NAMES.LOGS);
+  const cfg  = readConfigAsObject(ss);
+
+  const startMs = startDate.getTime();
+  const endMs   = endDate.getTime();
+
+  let revenue = 0, volume = 0, bills = 0, cashRev = 0, transferRev = 0, cogsEst = 0;
+  const byProduct = {};
+
+  logs.forEach(l => {
+    if (l.type !== 'OUT') return;
+    const ts = new Date(l.timestamp).getTime();
+    if (isNaN(ts) || ts < startMs || ts > endMs) return;
+
+    const total = Number(l.total) || 0;
+    const qty   = Number(l.qty)   || 0;
+    const name  = l.productName || 'Unknown';
+    const rt    = l.recipeType || 'RED';
+
+    revenue += total;
+    volume  += qty;
+    bills   += 1;
+    cogsEst += qty * QR_estimateUnitCost(rt, cfg);
+
+    if (l.paymentMethod === 'CASH')     cashRev     += total;
+    if (l.paymentMethod === 'TRANSFER') transferRev += total;
+
+    if (!byProduct[name]) byProduct[name] = { qty: 0, rev: 0 };
+    byProduct[name].qty += qty;
+    byProduct[name].rev += total;
+  });
+
+  const topProducts = Object.entries(byProduct)
+    .map(([name, d]) => ({ name, qty: d.qty, rev: d.rev }))
+    .sort((a, b) => b.rev - a.rev)
+    .slice(0, 5);
+
+  return {
+    revenue, volume, bills, cashRev, transferRev, cogsEst,
+    profitEst: revenue - cogsEst,
+    topProducts
+  };
+}
+
+function QR_estimateUnitCost(recipeType, cfg) {
+  const c = cfg || {};
+  const lc = Number(c.costLeaves || 100);
+  const r  = Number(c.ratio || 25);
+  const e  = Number(c.extractPercent || 80) / 100;
+  const lb = (1 / (r * e)) * lc;
+  const bc = Number(c.costBottle || 5);
+  const hc = Number(c.costHidden || 4);
+
+  if (recipeType === 'RED') {
+    return lb + bc + hc
+      + (20 / 60) * Number(c.costSyrupRed || 54)
+      + (1 / 3)   * Number(c.costCokeRed  || 26);
+  }
+  if (recipeType === 'ORIGINAL') {
+    return lb + bc + hc;
+  }
+  return lb + bc + hc
+    + (20 / 60) * Number(c.costSyrupBm || 34)
+    + (1 / 3)   * Number(c.costCokeBm  || 26)
+    + 3.33      * Number(c.costPlumBm  || 1);
+}
+
+function QR_aggregateStock() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const stockSheet = ss.getSheetByName(CONFIG.SHEET_NAMES.STOCK_BALANCE);
+  const rows = [];
+
+  if (stockSheet && stockSheet.getLastRow() > 1) {
+    const data = stockSheet.getRange(2, 1, stockSheet.getLastRow() - 1, stockSheet.getLastColumn()).getValues();
+    const headers = stockSheet.getRange(1, 1, 1, stockSheet.getLastColumn()).getValues()[0];
+    const nameCol = headers.indexOf('productName');
+    const balCol  = headers.indexOf('balance');
+    const rtCol   = headers.indexOf('recipeType');
+
+    data.forEach(r => {
+      if (!r[nameCol]) return;
+      rows.push({
+        name: String(r[nameCol]),
+        balance: Number(r[balCol]) || 0,
+        recipeType: String(r[rtCol] || 'RED')
+      });
+    });
+  } else {
+    const products = readSheetAsObjects(ss, CONFIG.SHEET_NAMES.PRODUCTS);
+    const logs     = readSheetAsObjects(ss, CONFIG.SHEET_NAMES.LOGS);
+    const map = {};
+    logs.forEach(l => {
+      const n = l.productName;
+      if (!n) return;
+      if (!map[n]) map[n] = 0;
+      if (l.type === 'IN')  map[n] += Number(l.qty) || 0;
+      if (l.type === 'OUT') map[n] -= Number(l.qty) || 0;
+    });
+    products.forEach(p => {
+      rows.push({
+        name: p.name || 'Unknown',
+        balance: map[p.name] || 0,
+        recipeType: p.recipeType || 'RED'
+      });
+    });
+  }
+
+  rows.sort((a, b) => a.balance - b.balance);
+  const totalUnits = rows.reduce((s, r) => s + r.balance, 0);
+  const lowStock   = rows.filter(r => r.balance <= 5);
+  return { items: rows, totalUnits, lowStock };
+}
+
+// ============================================================================
+// 🧩 SECTION 5 — FORMATTERS
+// ============================================================================
+function QR_fmtMoney(n) { return '฿' + Math.round(Number(n) || 0).toLocaleString('th-TH'); }
+function QR_fmtNum(n)   { return (Number(n) || 0).toLocaleString('th-TH'); }
+function QR_fmtPct(n)   { return (Number(n) || 0).toFixed(1) + '%'; }
+
+function QR_formatSalesSummary(key, range) {
+  const s = QR_aggregateSales(range.start, range.end);
+  const atv = s.bills > 0 ? s.revenue / s.bills : 0;
+  const margin = s.revenue > 0 ? (s.profitEst / s.revenue) * 100 : 0;
+  const iconMap = { TODAY: '📊', YESTERDAY: '📉', THISMONTH: '📈' };
+  const icon = iconMap[key] || '📊';
+
+  const lines = [
+    `${icon} สรุป${range.label}`,
+    '━━━━━━━━━━━━━━━━━━',
+    `💰 รายได้: ${QR_fmtMoney(s.revenue)}`,
+    `📦 ปริมาณ: ${QR_fmtNum(s.volume)} ขวด`,
+    `🧾 จำนวนบิล: ${QR_fmtNum(s.bills)} บิล`,
+    `🧮 ATV: ${QR_fmtMoney(atv)}`,
+    `💵 เงินสด: ${QR_fmtMoney(s.cashRev)}  |  🏦 โอน: ${QR_fmtMoney(s.transferRev)}`,
+    `📊 กำไรประมาณ: ${QR_fmtMoney(s.profitEst)} (${QR_fmtPct(margin)})`
+  ];
+
+  if (s.topProducts.length > 0) {
+    lines.push('');
+    lines.push('🏆 Top 5 สินค้าขายดี:');
+    s.topProducts.forEach((p, i) => {
+      const medal = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'][i] || '•';
+      lines.push(`  ${medal} ${p.name} — ${QR_fmtNum(p.qty)} ขวด (${QR_fmtMoney(p.rev)})`);
+    });
+  }
+
+  return lines.join('\n');
+}
+
+function QR_formatStockSummary() {
+  const s = QR_aggregateStock();
+  const lines = [
+    '📦 สรุปสต๊อกคงเหลือ',
+    '━━━━━━━━━━━━━━━━━━',
+    `🧮 รวมทุกสินค้า: ${QR_fmtNum(s.totalUnits)} ขวด`,
+    `⚠️ สินค้าใกล้หมด (≤5): ${s.lowStock.length} รายการ`,
+    ''
+  ];
+
+  if (s.items.length === 0) {
+    lines.push('❌ ยังไม่มีข้อมูลสต๊อก');
+    return lines.join('\n');
+  }
+
+  lines.push('📋 รายละเอียด:');
+  s.items.forEach(item => {
+    const warn = item.balance <= 0 ? ' 🔴' : item.balance <= 5 ? ' 🟡' : ' 🟢';
+    lines.push(`  • ${item.name}: ${QR_fmtNum(item.balance)} ขวด${warn}`);
+  });
+
+  return lines.join('\n');
+}
+
+// ============================================================================
+// 🧩 SECTION 6 — DISPATCHER
+// ============================================================================
+function QR_handleMessage(messageText) {
+  const key = QR_matchCommand(messageText);
+  if (!key) return null;
+
+  let bodyText = '';
+  try {
+    if (key === 'STOCK') {
+      bodyText = QR_formatStockSummary();
+    } else {
+      const range = QR_getDateRange(key);
+      bodyText = QR_formatSalesSummary(key, range);
+    }
+  } catch (err) {
+    console.error('[QR_handleMessage] error:', err);
+    bodyText = '❌ เกิดข้อผิดพลาด: ' + err.toString();
+  }
+
+  return {
+    type: 'text',
+    text: bodyText,
+    quickReply: QR_buildQuickReply()
+  };
+}
+
+// ============================================================================
+// 🧩 SECTION 7 — LINE MESSAGING HELPERS
+// ============================================================================
+function QR_replyMessage(replyToken, messages) {
+  if (!replyToken) return { status: 'error', message: 'replyToken required' };
+  const payload = {
+    replyToken: replyToken,
+    messages: Array.isArray(messages) ? messages : [messages]
+  };
+  const res = UrlFetchApp.fetch(LINE_CONFIG.API_ENDPOINT + '/message/reply', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + LINE_CONFIG.CHANNEL_ACCESS_TOKEN },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  const code = res.getResponseCode();
+  return { status: code === 200 ? 'success' : 'error', code, body: res.getContentText() };
+}
+
+function QR_pushMessage(to, messages) {
+  if (!to) return { status: 'error', message: 'userId required' };
+  const payload = {
+    to: to,
+    messages: Array.isArray(messages) ? messages : [messages]
+  };
+  const res = UrlFetchApp.fetch(LINE_CONFIG.API_ENDPOINT + '/message/push', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + LINE_CONFIG.CHANNEL_ACCESS_TOKEN },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  const code = res.getResponseCode();
+  return { status: code === 200 ? 'success' : 'error', code, body: res.getContentText() };
+}
+
+// ============================================================================
+// 🧩 SECTION 8 — WEBHOOK HOOK (จุดเชื่อมต่อ handleLineWebhook เดิม)
+// ============================================================================
+// การใช้งาน: วาง 2 บรรทัดนี้ที่ต้นฟังก์ชัน handleLineWebhook(e, data):
+//   const _qrHooked = QR_hookWebhook(data);
+//   if (_qrHooked) return _qrHooked;
+// ============================================================================
+function QR_hookWebhook(data) {
+  if (!data || !data.events || !Array.isArray(data.events)) return undefined;
+
+  for (const ev of data.events) {
+    if (ev.type !== 'message') continue;
+    if (!ev.message || ev.message.type !== 'text') continue;
+
+    const text = ev.message.text;
+    const replyToken = ev.replyToken;
+
+    const payload = QR_handleMessage(text);
+    if (payload) {
+      try {
+        QR_replyMessage(replyToken, payload);
+      } catch (err) {
+        console.error('[QR_hookWebhook] reply failed:', err);
+      }
+      return ContentService
+        .createTextOutput(JSON.stringify({ status: 'success', handled: 'quickreply', command: text }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+
+  return undefined;
+}
+
+function QR_wrapWebhook() {
+  if (typeof handleLineWebhook === 'function' && !handleLineWebhook.__qr_wrapped) {
+    const original = handleLineWebhook;
+    handleLineWebhook = function(e, data) {
+      const hooked = QR_hookWebhook(data);
+      if (hooked) return hooked;
+      return original.apply(this, arguments);
+    };
+    handleLineWebhook.__qr_wrapped = true;
+    console.log('[QR] handleLineWebhook wrapped successfully');
+  }
+  return { status: 'success', wrapped: true };
+}
+
+// ============================================================================
+// 🧩 SECTION 9 — INSTALL / MENU / TEST HELPERS
+// ============================================================================
+function onOpen() {
+  try {
+    const ui = SpreadsheetApp.getUi();
+    ui.createMenu('🍃 Quick Reply')
+      .addItem('📦 ดูสต๊อก (ทดสอบ)',           'QR_testStock')
+      .addItem('📊 สรุปวันนี้ (ทดสอบ)',         'QR_testToday')
+      .addItem('📉 สรุปเมื่อวาน (ทดสอบ)',       'QR_testYesterday')
+      .addItem('📈 สรุปเดือนนี้ (ทดสอบ)',       'QR_testThisMonth')
+      .addSeparator()
+      .addItem('🔧 ติดตั้ง Quick Reply Hook',  'QR_install')
+      .addItem('📤 ส่ง Quick Reply ให้แอดมิน', 'QR_sendMenuToAdmin')
+      .addToUi();
+  } catch (e) {
+    console.warn('[onOpen]', e);
+  }
+}
+
+function QR_install() {
+  const result = QR_wrapWebhook();
+  const adminId = LINE_CONFIG.ADMIN_USER_ID;
+  let pushResult = null;
+  if (adminId) {
+    pushResult = QR_pushMessage(adminId, QR_buildGreetingFlex());
+  }
+  return {
+    status: 'success',
+    version: QR_CONFIG.VERSION,
+    wrapped: result,
+    pushToAdmin: pushResult
+  };
+}
+
+function QR_sendMenuToAdmin() {
+  const adminId = LINE_CONFIG.ADMIN_USER_ID;
+  if (!adminId) return { status: 'error', message: 'ADMIN_USER_ID not configured' };
+  const r = QR_pushMessage(adminId, QR_buildGreetingFlex());
+  console.log('[QR_sendMenuToAdmin]', r);
+  return r;
+}
+
+function QR_testStock() {
+  const text = QR_formatStockSummary();
+  SpreadsheetApp.getUi().alert('📦 สต๊อก\n\n' + text);
+  return text;
+}
+
+function QR_testToday() {
+  const r = QR_getDateRange('TODAY');
+  const text = QR_formatSalesSummary('TODAY', r);
+  SpreadsheetApp.getUi().alert('📊 วันนี้\n\n' + text);
+  return text;
+}
+
+function QR_testYesterday() {
+  const r = QR_getDateRange('YESTERDAY');
+  const text = QR_formatSalesSummary('YESTERDAY', r);
+  SpreadsheetApp.getUi().alert('📉 เมื่อวาน\n\n' + text);
+  return text;
+}
+
+function QR_testThisMonth() {
+  const r = QR_getDateRange('THISMONTH');
+  const text = QR_formatSalesSummary('THISMONTH', r);
+  SpreadsheetApp.getUi().alert('📈 เดือนนี้\n\n' + text);
+  return text;
+}
