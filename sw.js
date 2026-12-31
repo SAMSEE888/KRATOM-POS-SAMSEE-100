@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * KRATOM POS — Service Worker v16.0.3
+ * KRATOM POS — Service Worker v16.0.5
  * ============================================================================
  * Cache Strategy:
  *   - App Shell (HTML/JS): Network-First (get latest)
@@ -8,14 +8,15 @@
  *   - CDN: Stale-While-Revalidate
  * ============================================================================
  */
-const VERSION = 'kratom-pos-v16.0.3';
+const VERSION = 'kratom-pos-v16.0.5';
 const CACHE_NAME = VERSION;
-const RUNTIME_CACHE = 'kratom-runtime-v16.0.3';
+const RUNTIME_CACHE = 'kratom-runtime-v16.0.5';
 
 const APP_SHELL = [
   './',
   './index.html',
   './dashboard.html',
+  './analytics.html',
   './web-console.js',
   './manifest.json'
 ];

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * 🍃 KRATOM POS + LINE OA BOT — Code.gs v16.0.3 COMMERCIAL
+ * 🍃 KRATOM POS + LINE OA BOT — Code.gs v16.0.5 COMMERCIAL
  * ============================================================================
  * Complete Backend: POS API + Google Sheets Sync + LINE Bot Analytics
  * 
@@ -32,7 +32,7 @@
  */
 
 // ============================================================================
-// ⚙️ CORE CONFIGURATION (v16.0.3)
+// ⚙️ CORE CONFIGURATION (v16.0.5)
 // ============================================================================
 const CONFIG = {
   VERSION: '16.0.3-DEEP-PERIOD',
@@ -97,15 +97,17 @@ function setSecret(key, value) {
 // ⚙️ LINE OA CONFIGURATION
 // ============================================================================
 const LINE_CONFIG = {
+  // ⚠️ SECURITY: ห้าม hardcode Token/Secret ในโค้ด
+  // ตั้งค่าที่ Apps Script → Project Settings → Script properties:
+  //   LINE_CHANNEL_ACCESS_TOKEN, LINE_CHANNEL_SECRET, LINE_ADMIN_USER_ID
   get CHANNEL_ACCESS_TOKEN() {
-    return _getSecret('LINE_CHANNEL_ACCESS_TOKEN',
-      'CgWxjOuCug7oxH2ePRxwk/Diajfn2XhPzGaZf62MpnjPKx2id3pYS+nemsJ9CJVT2QIR+eNLFHZ8QSDCFn3iK8OS8vWGgp9sRpk7hB7UCVzfKIQZKKul4Z+t6FXtIXql/0NptqvMNHiniDLQGOIyJQdB04t89/1O/w1cDnyilFU=');
+    return _getSecret('LINE_CHANNEL_ACCESS_TOKEN', '');
   },
   get CHANNEL_SECRET() {
-    return _getSecret('LINE_CHANNEL_SECRET', '01ff47cc69a651beb593b92dc9f5a8a4');
+    return _getSecret('LINE_CHANNEL_SECRET', '');
   },
   get ADMIN_USER_ID() {
-    return _getSecret('LINE_ADMIN_USER_ID', 'Ue3897727f45a57d2ae308be17f17c215');
+    return _getSecret('LINE_ADMIN_USER_ID', '');
   },
   API_ENDPOINT: 'https://api.line.me/v2/bot',
   DATA_ENDPOINT: 'https://api-data.line.me/v2/bot',
@@ -817,16 +819,20 @@ function readStockBalance(productIdOrName) {
     const sheet = ss.getSheetByName(CONFIG.SHEET_NAMES.STOCK_BALANCE);
     stockMap = {};
     if (sheet && sheet.getLastRow() > 1) {
-      // FIX v16.0.3: อ่านครบทุกแถว (เดิม lastRow-1 ทำให้พลาดแถวสุดท้าย)
+      // Sheet.getRange(row, col, numRows, numCols) — ตัวที่ 3 คือจำนวนแถว ไม่ใช่ endRow
+      // แถว 2..lastRow = numRows = lastRow - 1
       const lastRow = sheet.getLastRow();
-      const data = sheet.getRange(2, 1, lastRow, 4).getValues();
-      data.forEach(function(row) {
-        const id = String(row[0] || '').trim();
-        const name = String(row[1] || '').trim();
-        const balance = Number(row[3]) || 0;
-        if (id) stockMap[id] = balance;
-        if (name) stockMap['name:' + name] = balance;
-      });
+      const numRows = lastRow - 1;
+      if (numRows > 0) {
+        const data = sheet.getRange(2, 1, numRows, 4).getValues();
+        data.forEach(function(row) {
+          const id = String(row[0] || '').trim();
+          const name = String(row[1] || '').trim();
+          const balance = Number(row[3]) || 0;
+          if (id) stockMap[id] = balance;
+          if (name) stockMap['name:' + name] = balance;
+        });
+      }
     }
     try {
       cache.put(CONFIG.CACHE_KEYS.STOCK, JSON.stringify(stockMap), CONFIG.CACHE_TTL);
@@ -1270,9 +1276,9 @@ function healthCheck() {
     else result.sheets[key] = { name: sheetName, status: 'missing' };
   }
   try { result.quota.emailQuota = MailApp.getRemainingDailyQuota(); } catch (e) { result.quota.emailQuota = 'N/A'; }
-  result.secrets.LINE_CHANNEL_ACCESS_TOKEN = _getSecret('LINE_CHANNEL_ACCESS_TOKEN') ? 'set-in-properties' : 'fallback-in-code';
-  result.secrets.LINE_CHANNEL_SECRET = _getSecret('LINE_CHANNEL_SECRET') ? 'set-in-properties' : 'fallback-in-code';
-  result.secrets.LINE_ADMIN_USER_ID = _getSecret('LINE_ADMIN_USER_ID') ? 'set-in-properties' : 'fallback-in-code';
+  result.secrets.LINE_CHANNEL_ACCESS_TOKEN = _getSecret('LINE_CHANNEL_ACCESS_TOKEN') ? 'set-in-properties' : 'MISSING';
+  result.secrets.LINE_CHANNEL_SECRET = _getSecret('LINE_CHANNEL_SECRET') ? 'set-in-properties' : 'MISSING';
+  result.secrets.LINE_ADMIN_USER_ID = _getSecret('LINE_ADMIN_USER_ID') ? 'set-in-properties' : 'MISSING';
   return result;
 }
 
@@ -1603,10 +1609,30 @@ function handleLineWebhook(e, data) {
   return jsonResponse({ status: 'success' }, 200);
 }
 
+/**
+ * ตรวจลายเซ็น LINE Webhook
+ * หมายเหตุ: Google Apps Script Web App มาตรฐานไม่ส่ง HTTP headers
+ * (เช่น x-line-signature) เข้ามาใน e.parameter / e ดังนั้นในทางปฏิบัติ
+ * ฟังก์ชันนี้อาจผ่านเสมอเมื่อไม่มี signature — ป้องกันชั้นหลักคือ
+ * เก็บ Channel Secret ใน Script Properties และ Deploy เป็นเฉพาะคุณ
+ * + จำกัด Admin User ID สำหรับคำสั่งสำคัญ
+ */
 function verifyLineSignature(e, channelSecret) {
   try {
-    const signature = e.parameter && e.parameter['x-line-signature'];
-    if (!signature) return true;
+    if (!channelSecret) return true; // ยังไม่ได้ตั้ง secret
+    let signature = null;
+    if (e && e.parameter && e.parameter['x-line-signature']) {
+      signature = e.parameter['x-line-signature'];
+    } else if (e && e.parameters && e.parameters['x-line-signature']) {
+      const p = e.parameters['x-line-signature'];
+      signature = Array.isArray(p) ? p[0] : p;
+    }
+    // GAS มักไม่มี header → ข้ามการตรวจ (return true) แต่ log ไว้
+    if (!signature) {
+      console.log('[verifyLineSignature] no signature header (expected on GAS Web App)');
+      return true;
+    }
+    if (!e.postData || !e.postData.contents) return false;
     const body = e.postData.contents;
     const expectedSignature = Utilities.computeHmacSha256Signature(body, channelSecret);
     const expectedBase64 = Utilities.base64Encode(expectedSignature);
@@ -1618,13 +1644,18 @@ function verifyLineSignature(e, channelSecret) {
 }
 
 function handleTextMessage(event) {
-  // 🔽 แทรก 2 บรรทัดนี้ที่บรรทัดแรกของฟังก์ชัน 🔽
-  const _qrReply = QR_handleMessage(event.message.text);
-  if (_qrReply) {
-    QR_replyMessage(event.replyToken, _qrReply);
-    return; // หยุดทำงาน ไม่ต้องไปเช็คคำสั่งอื่นต่อ
+  // Quick-Reply menu (guard: ไม่พังถ้าฟังก์ชันยังไม่พร้อม)
+  if (typeof QR_handleMessage === 'function' && typeof QR_replyMessage === 'function') {
+    try {
+      const _qrReply = QR_handleMessage(event.message.text);
+      if (_qrReply) {
+        QR_replyMessage(event.replyToken, _qrReply);
+        return;
+      }
+    } catch (qrErr) {
+      console.warn('[QR_handleMessage]', qrErr);
+    }
   }
-  // 🔼 สิ้นสุดส่วนที่เพิ่ม 🔼
   const userId = event.source.userId;
   const replyToken = event.replyToken;
   const userText = (event.message.text || '').trim();
@@ -1770,7 +1801,7 @@ function parseCommand(text) {
   if (['รายเดือน'].includes(t)) return { action: 'monthly' };
   if (['วันนี้', 'today', 'ยอดวันนี้', 'สรุปวันนี้'].includes(t)) return { action: 'today' };
   if (['เมื่อวาน', 'yesterday', 'ยอดเมื่อวาน', 'สรุปเมื่อวาน'].includes(t)) return { action: 'yesterday' };
-  if (['สัปดาห์นี้', 'thisweek', 'this week', 'สัปดาห์', 'week'].includes(t)) return { action: 'thisWeek' };
+  if (['this week', 'สัปดาห์', 'week', 'ยอดสัปดาห์'].includes(t)) return { action: 'thisWeek' };
   if (['7วัน', '7days', '7 วัน'].includes(t)) return { action: '7days' };
   if (['เดือนนี้', 'month', 'thisMonth', 'this month'].includes(t)) return { action: 'month' };
   if (['เดือนก่อน', 'lastmonth', 'last month', 'เดือนก่อนหน้า'].includes(t)) return { action: 'lastMonth' };
@@ -1821,7 +1852,7 @@ function parseCommand(text) {
     return { action: 'productDetail', name: name };
   }
   if (['สัดส่วนตลาด', 'marketshare', 'ส่วนแบ่ง'].includes(t)) return { action: 'marketShare' };
-  if (['kpi', 'kpi ทั้งหมด', 'ตัวชี้วัด'].includes(t)) return { action: 'kpi' };
+  if (['kpi', 'kpi ทั้งหมด', 'kpi all'].includes(t)) return { action: 'kpi' };
   if (['เป้าหมาย', 'target', 'goal'].includes(t)) return { action: 'kpiTarget' };
   if (['แนวโน้ม', 'trend', 'เทรนด์'].includes(t)) return { action: 'trend' };
   if (['เปรียบเทียบ', 'compare', 'เทียบ'].includes(t)) return { action: 'compare' };
@@ -1838,7 +1869,7 @@ function parseCommand(text) {
 
   if (['clv', 'ltv', 'customer lifetime value', 'มูลค่าลูกค้า'].includes(t)) return { action: 'clv' };
   if (['churn', 'churn rate', 'อัตราลูกค้าหาย', 'ลูกค้าหลุด'].includes(t)) return { action: 'churn' };
-  if (['segment', 'segmentation', 'แบ่งกลุ่มลูกค้า', 'กลุ่มลูกค้า'].includes(t)) return { action: 'segment' };
+  if (['segment', 'segmentation', 'กลุ่มลูกค้า', 'customer segment'].includes(t)) return { action: 'segment' };
   if (['aov', 'aov trend', 'basket size', 'ขนาดตะกร้า'].includes(t)) return { action: 'aovTrend' };
   if (['pnl', 'p&l', 'กำไรขาดทุน', 'งบกำไรขาดทุน'].includes(t)) return { action: 'pnl' };
   if (['ratios', 'ratio', 'อัตราส่วน', 'อัตราส่วนการเงิน'].includes(t)) return { action: 'ratios' };

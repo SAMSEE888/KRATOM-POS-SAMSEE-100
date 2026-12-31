@@ -352,7 +352,7 @@ input:focus,select:focus{outline:none;border-color:#10b981!important;box-shadow:
   </section>
 
   <div class="text-center text-[11px] text-gray-600 py-6">
-    🍃 KRATOM POS · Advanced Analytics v16.0.4 · SAMSEE · ข้อมูลอัปเดตจาก Google Sheets / Local
+    🍃 KRATOM POS · Advanced Analytics v16.0.5 · SAMSEE · ข้อมูลอัปเดตจาก Google Sheets / Local
   </div>
 </main>
 
@@ -361,7 +361,7 @@ input:focus,select:focus{outline:none;border-color:#10b981!important;box-shadow:
    KRATOM POS — Advanced Analytics v16.0.4
    Standalone page — does NOT modify existing files
    ============================================================ */
-const APP_VERSION = 'v16.0.4-ANALYTICS';
+const APP_VERSION = 'v16.0.5-ANALYTICS';
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const DAYS = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
 
@@ -1024,6 +1024,7 @@ function renderRatios(rev, vol, cogs, exp, bills) {
   const cogsPct = rev > 0 ? (cogs / rev) * 100 : 0;
   const opexPct = rev > 0 ? (exp / rev) * 100 : 0;
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('rASP', money(unitPrice));
   set('rAUC', money(unitCost));
   set('rUP', money(unitProfit));
   set('rATV', money(atv));
