@@ -2950,7 +2950,7 @@ async function saveKPITargets() {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'SAVE_CONFIG', config: { kpiTargetRevenue: rev, kpiTargetVolume: vol, kpiTargetProfit: profit } })
+      body: JSON.stringify({ action: 'SAVE_CONFIG', key: (localStorage.getItem('kratom_api_key')||''), apiKey: (localStorage.getItem('kratom_api_key')||''), config: { kpiTargetRevenue: rev, kpiTargetVolume: vol, kpiTargetProfit: profit } })
     });
     showToast('บันทึกเป้าหมายแล้ว (กำลังรีเฟรช)');
     if (STATE.data) STATE.data.config = { ...(STATE.data.config || {}), kpiTargetRevenue: rev, kpiTargetVolume: vol, kpiTargetProfit: profit };
@@ -3380,7 +3380,7 @@ async function deleteHistoryLog(logId) {
   if (STATE.filtered && Array.isArray(STATE.filtered.logs)) {
     STATE.filtered.logs = STATE.filtered.logs.filter(l => String(l.id) !== String(logId));
   }
-  const payload = { action: 'DELETE', id: logId };
+  const payload = { action: 'DELETE', id: logId, key: (localStorage.getItem('kratom_api_key')||''), apiKey: (localStorage.getItem('kratom_api_key')||'') };
   if (logToDelete) {
     payload.productName = logToDelete.productName || '';
     payload.type = logToDelete.type || 'OUT';

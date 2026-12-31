@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * 🍃 KRATOM POS + LINE OA BOT — Code.gs v16.0.5 COMMERCIAL
+ * 🍃 KRATOM POS + LINE OA BOT — Code.gs v16.0.6 COMMERCIAL
  * ============================================================================
  * Complete Backend: POS API + Google Sheets Sync + LINE Bot Analytics
  * 
@@ -32,10 +32,10 @@
  */
 
 // ============================================================================
-// ⚙️ CORE CONFIGURATION (v16.0.5)
+// ⚙️ CORE CONFIGURATION (v16.0.6)
 // ============================================================================
 const CONFIG = {
-  VERSION: '16.0.3-DEEP-PERIOD',
+  VERSION: '16.0.6',
   SHEET_NAMES: {
     LOGS: 'Logs',
     EXPENSES: 'Expenses',
@@ -59,7 +59,9 @@ const CONFIG = {
     STOCK: 'kratom_stock_v162'
   },
   API_KEY: '',
-  REQUIRE_API_KEY: false,
+  REQUIRE_API_KEY: false,  // เปิด true เมื่อตั้ง API_KEY ใน Script Properties
+  ALLOW_NEGATIVE_STOCK: false, // false = ห้ามขายจนสต็อกติดลบ
+  STOCK_CHECK_ON_SALE: true,
   RATE_LIMIT_PER_MINUTE: 300,
   
   // LINE QUOTA OPTIMIZATION
@@ -162,10 +164,21 @@ function handleRequest(e, method) {
   const startTime = new Date().getTime();
   const requestId = Utilities.getUuid();
   try {
-    if (CONFIG.REQUIRE_API_KEY) {
-      const clientKey = (e.parameter && e.parameter.key) || '';
-      if (clientKey !== CONFIG.API_KEY) {
-        return jsonResponse({ status: 'error', message: 'Unauthorized: Invalid API Key', requestId: requestId }, 401);
+    // API Key: ใช้จาก Script Properties เป็นหลัก — ถ้ามีค่าใน Properties หรือ REQUIRE_API_KEY=true จะบังคับตรวจ
+    {
+      const propsKey = _getSecret('API_KEY', '') || CONFIG.API_KEY || '';
+      const requireKey = CONFIG.REQUIRE_API_KEY || !!propsKey;
+      if (requireKey && propsKey) {
+        let clientKey = (e.parameter && (e.parameter.key || e.parameter.apiKey)) || '';
+        if (!clientKey && e.postData && e.postData.contents) {
+          try {
+            const bodyObj = JSON.parse(e.postData.contents);
+            clientKey = bodyObj.key || bodyObj.apiKey || '';
+          } catch (pe) {}
+        }
+        if (clientKey !== propsKey) {
+          return jsonResponse({ status: 'error', message: 'Unauthorized: Invalid API Key', requestId: requestId }, 401);
+        }
       }
     }
     let action = '';
@@ -442,23 +455,116 @@ function getStockHistory(payload) {
 }
 
 // ============================================================================
-// 📌 WRITE OPERATIONS — with Auto Stock Deduct (v16.0.2)
+
+/**
+ * แปลง timestamp ทุกแบบเป็น ISO string ที่ valid
+ * รองรับ: ISO, Date object, Sheets serial, dd/MM/yyyy, yyyy-MM-dd, พ.ศ.
+ */
+function normalizeTimestamp(raw) {
+  if (raw === null || raw === undefined || raw === '') {
+    return new Date().toISOString();
+  }
+  if (Object.prototype.toString.call(raw) === '[object Date]') {
+    const t = raw.getTime();
+    return isNaN(t) ? new Date().toISOString() : raw.toISOString();
+  }
+  if (typeof raw === 'number' && isFinite(raw)) {
+    // Google Sheets serial date
+    if (raw > 20000 && raw < 100000) {
+      const d = new Date(Math.round((raw - 25569) * 86400 * 1000));
+      return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+    }
+    const d = new Date(raw);
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  const s = String(raw).trim();
+  // dd/MM/yyyy or dd-MM-yyyy (+ optional time)
+  let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    let y = Number(m[3]);
+    if (y > 2400) y -= 543;
+    else if (y < 100) y += (y < 50 ? 2000 : 1900);
+    const d = new Date(y, Number(m[2]) - 1, Number(m[1]), Number(m[4] || 12), Number(m[5] || 0), Number(m[6] || 0));
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  // yyyy-MM-dd
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    let y = Number(m[1]);
+    if (y > 2400) y -= 543;
+    const d = new Date(y, Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
+/**
+ * ตรวจสต็อกก่อนขาย (type=OUT) — คืน { ok, balance, message }
+ */
+function checkStockBeforeSale(productName, qty) {
+  if (CONFIG.ALLOW_NEGATIVE_STOCK || CONFIG.STOCK_CHECK_ON_SALE === false) {
+    return { ok: true, balance: null, skipped: true };
+  }
+  const name = String(productName || '').trim();
+  const q = Math.abs(Number(qty) || 0);
+  if (!name || q <= 0) return { ok: true, balance: 0 };
+  const balance = Number(readStockBalance(name)) || 0;
+  if (balance < q) {
+    return {
+      ok: false,
+      balance: balance,
+      message: 'สต็อกไม่พอ: "' + name + '" คงเหลือ ' + balance + ' ต้องการ ' + q
+    };
+  }
+  return { ok: true, balance: balance };
+}
+
+// 📌 WRITE OPERATIONS — with Auto Stock Deduct (v16.0.6)
 // ============================================================================
 function addLog(payload) {
   return withLock(function() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.SHEET_NAMES.LOGS);
+    const qty = Math.abs(Number(payload.qty) || 0);
+    const unitPrice = Number(payload.unitPrice) || 0;
+    // total: ใช้ค่าที่ส่งมาถ้ามีและ valid ไม่เช่นนั้น qty * unitPrice
+    let total;
+    if (payload.total !== undefined && payload.total !== null && payload.total !== '') {
+      total = Number(payload.total);
+      if (!isFinite(total)) total = qty * unitPrice;
+    } else {
+      total = qty * unitPrice;
+    }
+    const typeNorm = String(payload.type || 'OUT').trim().toUpperCase() === 'IN' ? 'IN' : 'OUT';
+    const productName = String(payload.productName || '').trim();
+    const timestamp = normalizeTimestamp(payload.timestamp);
+
+    // ตรวจสต็อกก่อนตัด (เฉพาะ OUT / ขาย)
+    if (typeNorm === 'OUT' && productName && qty > 0) {
+      const stockCheck = checkStockBeforeSale(productName, qty);
+      if (!stockCheck.ok) {
+        return {
+          status: 'error',
+          message: stockCheck.message,
+          code: 'INSUFFICIENT_STOCK',
+          balance: stockCheck.balance,
+          requested: qty
+        };
+      }
+    }
+
     const record = {
       id: payload.id || ('TX_' + new Date().getTime() + '_' + Utilities.getUuid().slice(0, 4)),
-      timestamp: payload.timestamp || new Date().toISOString(),
-      type: payload.type || 'OUT',
-      qty: Number(payload.qty) || 0,
-      unitPrice: Number(payload.unitPrice) || 0,
-      total: Number(payload.total) || 0,
+      timestamp: timestamp,
+      type: typeNorm,
+      qty: qty,
+      unitPrice: unitPrice,
+      total: total,
       source: payload.source || 'POS',
       paymentMethod: payload.paymentMethod || 'CASH',
       recipeType: payload.recipeType || '',
-      productName: payload.productName || '',
+      productName: productName,
       action: payload.action || 'POS_SALE',
       note: payload.note || '',
       createdAt: new Date().toISOString(),
@@ -467,8 +573,8 @@ function addLog(payload) {
     const headers = getHeaders(sheet);
     const row = headers.map(h => record[h] !== undefined ? record[h] : '');
     sheet.appendRow(row);
-    
-    // 🆕 AUTO STOCK DEDUCT
+
+    // AUTO STOCK DEDUCT / ADD
     let stockUpdate = null;
     try {
       stockUpdate = updateStockBalance(
@@ -482,7 +588,7 @@ function addLog(payload) {
       console.error('[addLog] Stock update failed:', e);
       record.stockError = e.toString();
     }
-    
+
     invalidateCache();
     updateDailyStats(record.timestamp);
     return {
@@ -548,23 +654,43 @@ function saveProduct(payload) {
       sheet.appendRow(row);
     }
     invalidateCache();
-    // Sync ไป StockBalance
+    // Sync ไป StockBalance — อัปเดตชื่อตาม productId ถ้าเปลี่ยนชื่อ
     try {
       const stockSheet = ss.getSheetByName(CONFIG.SHEET_NAMES.STOCK_BALANCE);
       if (stockSheet) {
         const stockData = stockSheet.getDataRange().getValues();
-        const stockHeaders = stockData[0];
+        const stockHeaders = stockData[0].map(function(h) { return String(h || '').trim(); });
+        const stockIdCol = stockHeaders.indexOf('productId');
         const stockNameCol = stockHeaders.indexOf('productName');
-        let found = false;
+        const stockTypeCol = stockHeaders.indexOf('recipeType');
+        let foundById = -1;
+        let foundByName = -1;
         for (let i = 1; i < stockData.length; i++) {
-          if (String(stockData[i][stockNameCol]) === String(record.name)) {
-            found = true;
+          if (stockIdCol >= 0 && String(stockData[i][stockIdCol]) === String(record.id)) {
+            foundById = i;
             break;
           }
+          if (stockNameCol >= 0 && String(stockData[i][stockNameCol]).trim() === String(record.name).trim()) {
+            foundByName = i;
+          }
         }
-        if (!found) {
+        if (foundById >= 0) {
+          // อัปเดตชื่อ + สูตร ในแถวเดิม (รักษา balance)
+          if (stockNameCol >= 0) stockSheet.getRange(foundById + 1, stockNameCol + 1).setValue(record.name);
+          if (stockTypeCol >= 0) stockSheet.getRange(foundById + 1, stockTypeCol + 1).setValue(record.recipeType);
+          const tsCol = stockHeaders.indexOf('lastUpdated');
+          const byCol = stockHeaders.indexOf('lastUpdatedBy');
+          if (tsCol >= 0) stockSheet.getRange(foundById + 1, tsCol + 1).setValue(new Date().toISOString());
+          if (byCol >= 0) stockSheet.getRange(foundById + 1, byCol + 1).setValue('save_product');
+        } else if (foundByName >= 0) {
+          // พบชื่อเดิม — ผูก productId ถ้ายังว่าง
+          if (stockIdCol >= 0 && !stockData[foundByName][stockIdCol]) {
+            stockSheet.getRange(foundByName + 1, stockIdCol + 1).setValue(record.id);
+          }
+        } else {
           stockSheet.appendRow([record.id, record.name, record.recipeType, 0, 0, 0, new Date().toISOString(), 'save_product']);
         }
+        try { CacheService.getScriptCache().remove(CONFIG.CACHE_KEYS.STOCK); } catch (ce) {}
       }
     } catch (e) { console.warn('Stock sync on saveProduct failed:', e); }
     return { status: 'success', message: existingRowIndex > 0 ? 'Product updated' : 'Product created', id: record.id, record: record };
@@ -691,9 +817,20 @@ function deleteLog(payload) {
         console.warn('[deleteLog] Skip stock reverse: productName="' + productName + '" qty=' + qty);
       }
 
+      // เก็บ timestamp ก่อนลบแถว เพื่ออัปเดต DailyStats
+      const tsCol = headers.indexOf('timestamp');
+      const deletedTs = tsCol >= 0 ? data[i][tsCol] : null;
+
       sheet.deleteRow(i + 1);
       invalidateCache();
       try { CacheService.getScriptCache().remove(CONFIG.CACHE_KEYS.STOCK); } catch (e) {}
+
+      // อัปเดต DailyStats ของวันที่มีการลบ (rebuild จาก Logs ของวันนั้น)
+      try {
+        if (deletedTs) rebuildDailyStatsForDate(deletedTs);
+      } catch (statsErr) {
+        console.warn('[deleteLog] DailyStats rebuild failed:', statsErr);
+      }
 
       return {
         status: 'success',
@@ -1172,6 +1309,94 @@ function updateDailyStats(timestamp) {
   } catch (err) { console.error('updateDailyStats error:', err); }
 }
 
+/**
+ * คำนวณ DailyStats ใหม่ทั้งวันจาก Logs + Expenses ของวันนั้น
+ * ใช้หลังลบ/แก้ไขรายการเพื่อให้ยอดรายวันตรงกับ Logs
+ */
+function rebuildDailyStatsForDate(timestamp) {
+  try {
+    const iso = normalizeTimestamp(timestamp);
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return;
+    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+    const dayEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+    const dateKey = dayStart.getFullYear() + '-' +
+      String(dayStart.getMonth() + 1).padStart(2, '0') + '-' +
+      String(dayStart.getDate()).padStart(2, '0');
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const logs = readSheetAsObjects(ss, CONFIG.SHEET_NAMES.LOGS) || [];
+    const expenses = readSheetAsObjects(ss, CONFIG.SHEET_NAMES.EXPENSES) || [];
+
+    let revenue = 0, volume = 0, bills = 0, expenseTotal = 0;
+    logs.forEach(function(l) {
+      if (String(l.type || '').toUpperCase() !== 'OUT') return;
+      const ts = new Date(l.timestamp).getTime();
+      if (isNaN(ts) || ts < dayStart.getTime() || ts > dayEnd.getTime()) return;
+      revenue += Number(l.total) || 0;
+      volume += Number(l.qty) || 0;
+      bills += 1;
+    });
+    expenses.forEach(function(e) {
+      const ts = new Date(e.timestamp).getTime();
+      if (isNaN(ts) || ts < dayStart.getTime() || ts > dayEnd.getTime()) return;
+      expenseTotal += Number(e.amount) || 0;
+    });
+
+    const sheet = ss.getSheetByName(CONFIG.SHEET_NAMES.DAILY_STATS);
+    if (!sheet) return;
+    const data = sheet.getDataRange().getValues();
+    const headers = data[0].map(function(h) { return String(h || '').trim(); });
+    const dateCol = headers.indexOf('date');
+    if (dateCol < 0) return;
+
+    let rowIdx = -1;
+    for (let i = 1; i < data.length; i++) {
+      const cell = data[i][dateCol];
+      let cellKey = '';
+      if (Object.prototype.toString.call(cell) === '[object Date]') {
+        cellKey = cell.getFullYear() + '-' + String(cell.getMonth() + 1).padStart(2, '0') + '-' + String(cell.getDate()).padStart(2, '0');
+      } else {
+        cellKey = String(cell || '').slice(0, 10);
+      }
+      if (cellKey === dateKey) { rowIdx = i + 1; break; }
+    }
+
+    const now = new Date().toISOString();
+    // columns: date, revenue, volume, bills, expense, updatedAt (best-effort by header names)
+    const revCol = headers.indexOf('revenue');
+    const volCol = headers.indexOf('volume');
+    const billsCol = headers.indexOf('bills');
+    const expCol = headers.indexOf('expense');
+    const updCol = headers.indexOf('updatedAt');
+
+    if (rowIdx > 0) {
+      if (revCol >= 0) sheet.getRange(rowIdx, revCol + 1).setValue(revenue);
+      if (volCol >= 0) sheet.getRange(rowIdx, volCol + 1).setValue(volume);
+      if (billsCol >= 0) sheet.getRange(rowIdx, billsCol + 1).setValue(bills);
+      if (expCol >= 0) sheet.getRange(rowIdx, expCol + 1).setValue(expenseTotal);
+      if (updCol >= 0) sheet.getRange(rowIdx, updCol + 1).setValue(now);
+    } else if (bills > 0 || expenseTotal > 0 || revenue > 0) {
+      // append minimal row matching headers order where possible
+      const row = headers.map(function(h) {
+        if (h === 'date') return dateKey;
+        if (h === 'revenue') return revenue;
+        if (h === 'volume') return volume;
+        if (h === 'bills') return bills;
+        if (h === 'expense') return expenseTotal;
+        if (h === 'updatedAt') return now;
+        return '';
+      });
+      sheet.appendRow(row);
+    }
+    invalidateCache();
+  } catch (err) {
+    console.error('[rebuildDailyStatsForDate]', err);
+  }
+}
+
+
+
 // ============================================================================
 // 📌 UTILITY HELPERS
 // ============================================================================
@@ -1528,32 +1753,60 @@ console.log('🍃 KRATOM POS v' + CONFIG.VERSION + ' — Part 1 loaded (Config, 
 // ============================================================================
 // 🚦 QUOTA GUARD (v16.0.2) — ป้องกันใช้เกินโควต้า LINE
 // ============================================================================
-const _lastReplyCache = {};
-const _lastPushCache = {};
-
 /**
- * ตรวจสอบว่าควรตอบหรือไม่ (กัน spam)
+ * ตรวจสอบว่าควรตอบหรือไม่ (กัน spam) — ใช้ CacheService เพราะ GAS เป็น stateless ต่อ request
  * @param {string} userId
  * @returns {boolean} true = ควรตอบ, false = ควรข้าม
  */
 function shouldReply(userId) {
-  const now = Date.now();
-  const last = _lastReplyCache[userId] || 0;
-  if (now - last < CONFIG.QUOTA.MIN_REPLY_INTERVAL_MS) {
-    console.log('[Quota] ⏭️ Skip reply — too soon (' + (now - last) + 'ms since last)');
-    return false;
+  try {
+    const cache = CacheService.getScriptCache();
+    const key = 'qr_last_' + String(userId || 'anon').slice(0, 80);
+    const lastStr = cache.get(key);
+    const now = Date.now();
+    if (lastStr) {
+      const last = Number(lastStr) || 0;
+      if (now - last < (CONFIG.QUOTA.MIN_REPLY_INTERVAL_MS || 3000)) {
+        console.log('[Quota] Skip reply — too soon (' + (now - last) + 'ms)');
+        return false;
+      }
+    }
+    // เก็บ 10 นาที
+    cache.put(key, String(now), 600);
+    return true;
+  } catch (e) {
+    console.warn('[shouldReply]', e);
+    return true;
   }
-  _lastReplyCache[userId] = now;
-  return true;
 }
 
 /**
- * ตรวจสอบโควต้า Push (สำหรับ auto report)
- * @returns {boolean}
+ * ตรวจสอบโควต้า Push ต่อ user ต่อวัน (CacheService)
  */
-function canPush() {
-  if (!CONFIG.QUOTA.USE_REPLY_ONLY) return true;
-  return true;  // auto report ยัง push ได้
+function canPush(userId) {
+  try {
+    if (!CONFIG.QUOTA) return true;
+    const maxPerDay = CONFIG.QUOTA.MAX_PUSH_PER_USER_PER_DAY || 5;
+    const uid = String(userId || 'system').slice(0, 80);
+    const today = new Date().toISOString().slice(0, 10);
+    const cache = CacheService.getScriptCache();
+    const key = 'push_' + today + '_' + uid;
+    const used = Number(cache.get(key) || 0);
+    return used < maxPerDay;
+  } catch (e) {
+    return true;
+  }
+}
+
+function recordPush(userId) {
+  try {
+    const uid = String(userId || 'system').slice(0, 80);
+    const today = new Date().toISOString().slice(0, 10);
+    const cache = CacheService.getScriptCache();
+    const key = 'push_' + today + '_' + uid;
+    const used = Number(cache.get(key) || 0) + 1;
+    cache.put(key, String(used), 86400);
+  } catch (e) {}
 }
 
 /**
@@ -1669,7 +1922,14 @@ function handleTextMessage(event) {
 
   // ลอง parse sale command ก่อน
   const saleResult = parseSaleCommand(userText);
-  if (saleResult) return handleSaleCommand(event, saleResult);
+  if (saleResult) {
+    const adminIdForSale = LINE_CONFIG.ADMIN_USER_ID || '';
+    // ถ้ามี admin id ตั้งไว้ และผู้ส่งไม่ใช่ admin → ปฏิเสธการบันทึกขายผ่านแชท
+    if (adminIdForSale && userId !== adminIdForSale) {
+      return replyText(event.replyToken, '🔒 การบันทึกขายผ่าน LINE ใช้ได้เฉพาะแอดมิน');
+    }
+    return handleSaleCommand(event, saleResult);
+  }
 
   if (looksLikeSaleAttempt(userText)) {
     return replyText(replyToken,
@@ -1685,8 +1945,25 @@ function handleTextMessage(event) {
       '💡 ตัวเลขคือจำนวนขวด');
   }
 
-  const isAdmin = (userId === LINE_CONFIG.ADMIN_USER_ID);
+  const adminId = LINE_CONFIG.ADMIN_USER_ID || '';
+  const isAdmin = !!(adminId && userId === adminId);
   const command = parseCommand(userText);
+
+  // คำสั่งที่ต้องเป็น Admin (การเงิน / ตั้งค่า / รายงานละเอียด)
+  const ADMIN_ONLY = {
+    setTarget: true, saveConfig: true, rebuild: true, rebuildStock: true,
+    pnl: true, profit: true, financialRatios: true, breakEven: true,
+    sensitivity: true, burnRate: true, runway: true, fullReport: true,
+    executiveSummary: true, businessHealth: true, scorecard: true,
+    cashCycle: true, dso: true, dpo: true, dsi: true
+  };
+  if (ADMIN_ONLY[command.action] && adminId && !isAdmin) {
+    replyText(replyToken, '🔒 คำสั่งนี้สำหรับแอดมินเท่านั้น');
+    return;
+  }
+
+  // ถ้าตั้ง ADMIN_USER_ID ไว้ — จำกัดการบันทึกขายผ่าน LINE ให้เฉพาะแอดมิน (ป้องกันคนในกลุ่มสุ่มบิล)
+  // ปิดได้โดยไม่ตั้ง LINE_ADMIN_USER_ID ใน Script Properties
 
   switch (command.action) {
     case 'summary': replySummaryAllInOne(replyToken); break;
@@ -1926,11 +2203,14 @@ function parseSaleCommand(text) {
     const dm = t.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\s*/);
     if (dm) {
       let y = Number(dm[3]);
-      if (y < 100) y += (y < 50 ? 2000 : 1900);
+      // พ.ศ. 4 หลัก (เช่น 2569) → ค.ศ. | ปี 2 หลัก → 2000+
+      if (y > 2400) y -= 543;
+      else if (y < 100) y += (y < 50 ? 2000 : 1900);
       const dd = Number(dm[1]);
       const mm = Number(dm[2]);
       if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
       saleDate = new Date(y, mm - 1, dd);
+      if (isNaN(saleDate.getTime())) return null;
       rest = t.substring(dm[0].length).trim();
     }
   }

@@ -1242,7 +1242,12 @@ if(!silent)showToast('ซิงค์ไม่สำเร็จ: '+err.message,
 async function postToApi(action,payload){
 saveLocalData();
 if(!STATE.apiUrl)return;
-try{await fetch(STATE.apiUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action:action},payload))});}catch(err){console.error('POST error:',err);}
+try{
+  const body=Object.assign({action:action},payload||{});
+  const apiKey=localStorage.getItem('kratom_api_key')||STATE.apiKey||'';
+  if(apiKey){body.key=apiKey;body.apiKey=apiKey;}
+  await fetch(STATE.apiUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+}catch(err){console.error('POST error:',err);}
 }
 
 function getUnitCostFromConfig(recipeType){
