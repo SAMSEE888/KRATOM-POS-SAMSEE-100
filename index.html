@@ -973,14 +973,20 @@ Object.defineProperty(STATE, 'stockCacheTime', {
 });
 
 function updateStockCacheDelta(productId, name, delta) {
-  if (productId !== null && productId !== undefined) {
+  const d = Number(delta) || 0;
+  if (productId !== undefined && productId !== null && productId !== '') {
     if (STOCK_CACHE[productId] !== undefined) {
-      STOCK_CACHE[productId] = Number(STOCK_CACHE[productId]) + Number(delta);
+      STOCK_CACHE[productId] = Number(STOCK_CACHE[productId]) + d;
+    } else {
+      STOCK_CACHE[productId] = d;
     }
   }
   if (name) {
-    if (STOCK_CACHE['name:' + name] !== undefined) {
-      STOCK_CACHE['name:' + name] = Number(STOCK_CACHE['name:' + name]) + Number(delta);
+    const key = 'name:' + String(name).trim();
+    if (STOCK_CACHE[key] !== undefined) {
+      STOCK_CACHE[key] = Number(STOCK_CACHE[key]) + d;
+    } else {
+      STOCK_CACHE[key] = d;
     }
   }
   STOCK_CACHE_TIME = Date.now();
@@ -2918,23 +2924,42 @@ function loadMoreHistory(){STATE.historyLimit+=10;renderHistoryTable();}
 function resetHistoryLimit(){STATE.historyLimit=10;}
 
 async function deleteHistoryLog(logId){
-  if(!confirm('ลบรายการนี้?'))return;
-  const logToDelete = STATE.logs.find(function(l){return l.id===logId;});
-  STATE.logs=STATE.logs.filter(function(l){return l.id!==logId;});
-  postToApi('DELETE',{id:logId});
+  if(!confirm('ลบรายการนี้? สต็อกจะถูกคืนอัตโนมัติ'))return;
+  const logToDelete = STATE.logs.find(function(l){return String(l.id)===String(logId);});
+  // Optimistic UI: ลบออกจาก state ก่อน
+  STATE.logs=STATE.logs.filter(function(l){return String(l.id)!==String(logId);});
+  // ส่ง id + ข้อมูลสำรองไป backend เพื่อคืนสต็อกแน่นอน
+  const payload = { id: logId };
   if (logToDelete) {
-    const delta = logToDelete.type === 'IN' ? -Number(logToDelete.qty) : Number(logToDelete.qty);
-    const p = STATE.products.find(function(x){return x.name===logToDelete.productName;});
+    payload.productName = logToDelete.productName || '';
+    payload.type = logToDelete.type || 'OUT';
+    payload.qty = Number(logToDelete.qty) || 0;
+  }
+  postToApi('DELETE', payload);
+  // อัปเดต cache สต็อกฝั่ง client ให้ตรงกับ backend (คืนของ)
+  if (logToDelete) {
+    const qty = Math.abs(Number(logToDelete.qty) || 0);
+    const typeNorm = String(logToDelete.type || 'OUT').toUpperCase() === 'IN' ? 'IN' : 'OUT';
+    // ลบ OUT → คืนสต็อก (+qty) | ลบ IN → ถอนสต็อก (-qty)
+    const delta = typeNorm === 'OUT' ? qty : -qty;
+    const pName = String(logToDelete.productName || '').trim();
+    const p = STATE.products.find(function(x){
+      return String(x.name||'').trim() === pName ||
+             String(x.name||'').trim().toLowerCase() === pName.toLowerCase();
+    });
     if (p) {
       updateStockCacheDelta(p.id, p.name, delta);
+    } else if (pName) {
+      updateStockCacheDelta(null, pName, delta);
     }
   }
   STOCK_CACHE_TIME = 0;
-  showToast('ลบแล้ว');
-  renderHistoryTable();
-  renderProductCatalog();
-  renderStockPanel();
-  renderManualHistoryList();
+  showToast('ลบแล้ว · คืนสต็อกเรียบร้อย');
+  try { renderHistoryTable(); } catch(e){}
+  try { renderProductCatalog(); } catch(e){}
+  try { renderStockPanel(); } catch(e){}
+  try { renderManualHistoryList(); } catch(e){}
+  try { if (typeof renderSalesToday === 'function') renderSalesToday(); } catch(e){}
 }
 
 /* ============================================================

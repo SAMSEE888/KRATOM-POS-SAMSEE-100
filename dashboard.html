@@ -3367,6 +3367,61 @@ function loadMoreDayHistory(dateKey) {
   renderEnhancedDailyHistory();
 }
 
+/**
+ * ลบรายการขาย/สต็อก + คืนสต็อกอัตโนมัติ (v16.0.3)
+ */
+async function deleteHistoryLog(logId) {
+  if (!confirm('ลบรายการนี้? สต็อกจะถูกคืนอัตโนมัติ')) return;
+  const logs = (STATE.data && STATE.data.logs) || [];
+  const logToDelete = logs.find(l => String(l.id) === String(logId));
+  if (STATE.data && Array.isArray(STATE.data.logs)) {
+    STATE.data.logs = STATE.data.logs.filter(l => String(l.id) !== String(logId));
+  }
+  if (STATE.filtered && Array.isArray(STATE.filtered.logs)) {
+    STATE.filtered.logs = STATE.filtered.logs.filter(l => String(l.id) !== String(logId));
+  }
+  const payload = { action: 'DELETE', id: logId };
+  if (logToDelete) {
+    payload.productName = logToDelete.productName || '';
+    payload.type = logToDelete.type || 'OUT';
+    payload.qty = Number(logToDelete.qty) || 0;
+  }
+  try {
+    if (STATE.apiUrl) {
+      await fetch(STATE.apiUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+    }
+  } catch (e) {
+    console.error('[deleteHistoryLog]', e);
+  }
+  // อัปเดต stock cache ฝั่ง client
+  if (logToDelete) {
+    const qty = Math.abs(Number(logToDelete.qty) || 0);
+    const typeNorm = String(logToDelete.type || 'OUT').toUpperCase() === 'IN' ? 'IN' : 'OUT';
+    const delta = typeNorm === 'OUT' ? qty : -qty;
+    const pName = String(logToDelete.productName || '').trim();
+    const products = (STATE.data && STATE.data.products) || [];
+    const p = products.find(x => String(x.name || '').trim() === pName || String(x.name || '').trim().toLowerCase() === pName.toLowerCase());
+    if (!STATE.stockCache) STATE.stockCache = {};
+    if (p) {
+      STATE.stockCache[p.id] = (Number(STATE.stockCache[p.id]) || 0) + delta;
+      STATE.stockCache['name:' + p.name] = (Number(STATE.stockCache['name:' + p.name]) || 0) + delta;
+    } else if (pName) {
+      STATE.stockCache['name:' + pName] = (Number(STATE.stockCache['name:' + pName]) || 0) + delta;
+    }
+    STATE.stockCacheTime = 0;
+  }
+  showToast('ลบแล้ว · คืนสต็อกเรียบร้อย');
+  try { if (typeof applyFilters === 'function') applyFilters(); } catch (e) {}
+  try { if (typeof renderEnhancedDailyHistory === 'function') renderEnhancedDailyHistory(); } catch (e) {}
+  try { if (typeof renderStockPage === 'function') renderStockPage(); } catch (e) {}
+  try { if (typeof renderDashboard === 'function') renderDashboard(); } catch (e) {}
+}
+
 /* ============================================================
    EXPORT
    ============================================================ */

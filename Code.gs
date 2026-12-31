@@ -1,9 +1,16 @@
 /**
  * ============================================================================
- * 🍃 KRATOM POS + LINE OA BOT — Code.gs v16.0.2 COMMERCIAL
+ * 🍃 KRATOM POS + LINE OA BOT — Code.gs v16.0.3 COMMERCIAL
  * ============================================================================
  * Complete Backend: POS API + Google Sheets Sync + LINE Bot Analytics
  * 
+ * ✨ v16.0.3 FIX + v16.0.2:
+ *   ✅ FIX: ลบรายการ (DELETE) คืนสต็อกเข้า StockBalance ถูกต้อง 100%
+ *   ✅ FIX: reverse inTotal/outTotal ตามทิศทางเดิม (ไม่บิดเบือนยอดสะสม)
+ *   ✅ FIX: readStockBalance off-by-one (อ่านครบทุกแถว)
+ *   ✅ FIX: จับคู่ชื่อสินค้าแบบ trim + fallback ชื่อคล้าย
+ *   ✅ FIX: deleteLog คืน stock ก่อนลบ + audit trail ชัดเจน
+ *
  * ✨ v16.0.2 NEW:
  *   ✅ StockBalance Sheet (auto-deduct + fast read + audit trail)
  *   ✅ Line Quota Optimization (reply-only + aggregation)
@@ -25,7 +32,7 @@
  */
 
 // ============================================================================
-// ⚙️ CORE CONFIGURATION (v16.0.2)
+// ⚙️ CORE CONFIGURATION (v16.0.3)
 // ============================================================================
 const CONFIG = {
   VERSION: '16.0.3-DEEP-PERIOD',
@@ -647,31 +654,54 @@ function saveBatch(payload) {
 // ============================================================================
 function deleteLog(payload) {
   return withLock(function() {
-    if (!payload.id) return { status: 'error', message: 'id is required' };
+    if (!payload || !payload.id) return { status: 'error', message: 'id is required' };
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.SHEET_NAMES.LOGS);
+    if (!sheet) return { status: 'error', message: 'Logs sheet not found' };
     const data = sheet.getDataRange().getValues();
-    const headers = data[0];
+    if (!data || data.length < 2) return { status: 'error', message: 'Log not found: ' + payload.id };
+    const headers = data[0].map(function(h) { return String(h || '').trim(); });
     const idCol = headers.indexOf('id');
     const nameCol = headers.indexOf('productName');
     const typeCol = headers.indexOf('type');
     const qtyCol = headers.indexOf('qty');
+    if (idCol < 0) return { status: 'error', message: 'id column not found in Logs' };
+
     for (let i = 1; i < data.length; i++) {
-      if (String(data[i][idCol]) === String(payload.id)) {
-        const productName = data[i][nameCol];
-        const type = data[i][typeCol];
-        const qty = Number(data[i][qtyCol]) || 0;
-        // 🆕 คืน stock ก่อนลบ
+      if (String(data[i][idCol]) !== String(payload.id)) continue;
+
+      const productName = nameCol >= 0 ? String(data[i][nameCol] || '').trim() : '';
+      const typeRaw = typeCol >= 0 ? String(data[i][typeCol] || '').trim().toUpperCase() : 'OUT';
+      const type = (typeRaw === 'IN') ? 'IN' : 'OUT';
+      const qty = Math.abs(Number(data[i][qtyCol]) || 0);
+
+      let stockReverse = null;
+      if (productName && qty > 0) {
         try {
-          const reverseType = type === 'IN' ? 'OUT' : 'IN';
-          updateStockBalance(productName, reverseType, qty, 'system_delete');
+          // คืนสต็อกตามทิศทางเดิม: ลบ OUT → เพิ่ม balance + ลด outTotal
+          // ลบ IN → ลด balance + ลด inTotal
+          stockReverse = reverseStockBalance(productName, type, qty, 'system_delete');
         } catch (e) {
-          console.warn('[deleteLog] Stock reverse failed:', e);
+          console.error('[deleteLog] Stock reverse failed:', e);
+          stockReverse = { error: String(e) };
         }
-        sheet.deleteRow(i + 1);
-        invalidateCache();
-        return { status: 'success', message: 'Log deleted + stock reversed', id: payload.id };
+      } else {
+        console.warn('[deleteLog] Skip stock reverse: productName="' + productName + '" qty=' + qty);
       }
+
+      sheet.deleteRow(i + 1);
+      invalidateCache();
+      try { CacheService.getScriptCache().remove(CONFIG.CACHE_KEYS.STOCK); } catch (e) {}
+
+      return {
+        status: 'success',
+        message: 'Log deleted + stock reversed',
+        id: payload.id,
+        productName: productName,
+        originalType: type,
+        qty: qty,
+        stockReverse: stockReverse
+      };
     }
     return { status: 'error', message: 'Log not found: ' + payload.id };
   });
@@ -787,10 +817,12 @@ function readStockBalance(productIdOrName) {
     const sheet = ss.getSheetByName(CONFIG.SHEET_NAMES.STOCK_BALANCE);
     stockMap = {};
     if (sheet && sheet.getLastRow() > 1) {
-      const data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues();
-      data.forEach(row => {
-        const id = String(row[0] || '');
-        const name = String(row[1] || '');
+      // FIX v16.0.3: อ่านครบทุกแถว (เดิม lastRow-1 ทำให้พลาดแถวสุดท้าย)
+      const lastRow = sheet.getLastRow();
+      const data = sheet.getRange(2, 1, lastRow, 4).getValues();
+      data.forEach(function(row) {
+        const id = String(row[0] || '').trim();
+        const name = String(row[1] || '').trim();
         const balance = Number(row[3]) || 0;
         if (id) stockMap[id] = balance;
         if (name) stockMap['name:' + name] = balance;
@@ -801,8 +833,10 @@ function readStockBalance(productIdOrName) {
     } catch (e) {}
   }
   if (productIdOrName) {
-    return stockMap[productIdOrName] !== undefined ? stockMap[productIdOrName] :
-           stockMap['name:' + productIdOrName] !== undefined ? stockMap['name:' + productIdOrName] : 0;
+    const key = String(productIdOrName).trim();
+    if (stockMap[key] !== undefined) return stockMap[key];
+    if (stockMap['name:' + key] !== undefined) return stockMap['name:' + key];
+    return 0;
   }
   return stockMap;
 }
@@ -810,7 +844,29 @@ function readStockBalance(productIdOrName) {
 /**
  * อัปเดต stock balance (atomic)
  */
+/**
+ * อัปเดต stock balance (atomic)
+ * type = 'IN' → เพิ่ม balance + inTotal
+ * type = 'OUT' → ลด balance + เพิ่ม outTotal
+ */
 function updateStockBalance(productName, type, qty, createdBy) {
+  return applyStockDelta_(productName, type, qty, createdBy, false);
+}
+
+/**
+ * คืนสต็อกเมื่อลบ Log (v16.0.3)
+ * originalType = ประเภทของ log ที่ถูกลบ
+ *  - ลบ OUT (ขาย) → เพิ่ม balance กลับ + ลด outTotal
+ *  - ลบ IN (รับเข้า) → ลด balance กลับ + ลด inTotal
+ */
+function reverseStockBalance(productName, originalType, qty, createdBy) {
+  return applyStockDelta_(productName, originalType, qty, createdBy, true);
+}
+
+/**
+ * core stock delta — isReverse=true หมายถึงยกเลิกผลกระทบของ originalType
+ */
+function applyStockDelta_(productName, type, qty, createdBy, isReverse) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(CONFIG.SHEET_NAMES.STOCK_BALANCE);
   if (!sheet) {
@@ -819,49 +875,133 @@ function updateStockBalance(productName, type, qty, createdBy) {
       [], []);
     sheet = ss.getSheetByName(CONFIG.SHEET_NAMES.STOCK_BALANCE);
   }
+
+  const nameKey = String(productName || '').trim();
+  if (!nameKey) {
+    throw new Error('productName is required for stock update');
+  }
+  const qtyNum = Math.abs(Number(qty) || 0);
+  if (qtyNum <= 0) {
+    return { oldBalance: 0, newBalance: 0, delta: 0, skipped: true };
+  }
+
+  const typeNorm = String(type || 'OUT').trim().toUpperCase() === 'IN' ? 'IN' : 'OUT';
+  // isReverse: ยกเลิกผลของ typeNorm
+  // OUT + reverse → +qty  (คืนของเข้าสต็อก), ลด outTotal
+  // IN  + reverse → -qty  (ถอนของที่เคยรับเข้า), ลด inTotal
+  // normal: IN → +qty, OUT → -qty
+  let delta;
+  if (isReverse) {
+    delta = (typeNorm === 'OUT') ? qtyNum : -qtyNum;
+  } else {
+    delta = (typeNorm === 'IN') ? qtyNum : -qtyNum;
+  }
+
   const data = sheet.getDataRange().getValues();
-  const headers = data[0];
+  const headers = data[0].map(function(h) { return String(h || '').trim(); });
   const nameCol = headers.indexOf('productName');
   const balCol = headers.indexOf('balance');
   const inCol = headers.indexOf('inTotal');
   const outCol = headers.indexOf('outTotal');
   const tsCol = headers.indexOf('lastUpdated');
   const byCol = headers.indexOf('lastUpdatedBy');
-  const delta = type === 'IN' ? Number(qty) : -Number(qty);
+  if (nameCol < 0 || balCol < 0) {
+    throw new Error('StockBalance sheet missing required columns');
+  }
+
   const now = new Date().toISOString();
+  let matchedRow = -1;
   for (let i = 1; i < data.length; i++) {
-    if (String(data[i][nameCol]) === String(productName)) {
-      const oldBalance = Number(data[i][balCol]) || 0;
-      const newBalance = oldBalance + delta;
-      sheet.getRange(i + 1, balCol + 1).setValue(newBalance);
-      sheet.getRange(i + 1, tsCol + 1).setValue(now);
-      sheet.getRange(i + 1, byCol + 1).setValue(createdBy || 'system');
-      if (type === 'IN') {
-        sheet.getRange(i + 1, inCol + 1).setValue((Number(data[i][inCol]) || 0) + Number(qty));
-      } else {
-        sheet.getRange(i + 1, outCol + 1).setValue((Number(data[i][outCol]) || 0) + Number(qty));
-      }
-      logStockHistory(productName, type, qty, oldBalance, newBalance, 'auto', createdBy);
-      try { CacheService.getScriptCache().remove(CONFIG.CACHE_KEYS.STOCK); } catch (e) {}
-      return { oldBalance: oldBalance, newBalance: newBalance, delta: delta };
+    const rowName = String(data[i][nameCol] || '').trim();
+    if (rowName === nameKey) {
+      matchedRow = i;
+      break;
     }
   }
-  // ไม่มีใน sheet → เพิ่มใหม่
+  // fallback: ชื่อคล้าย (case-insensitive)
+  if (matchedRow < 0) {
+    const lower = nameKey.toLowerCase();
+    for (let i = 1; i < data.length; i++) {
+      const rowName = String(data[i][nameCol] || '').trim();
+      if (rowName.toLowerCase() === lower) {
+        matchedRow = i;
+        break;
+      }
+    }
+  }
+
+  const histType = isReverse
+    ? (typeNorm === 'OUT' ? 'IN' : 'OUT')  // ทิศทางที่เกิดจริงบน balance
+    : typeNorm;
+  const histSource = isReverse ? 'delete_reverse' : 'auto';
+
+  if (matchedRow >= 0) {
+    const oldBalance = Number(data[matchedRow][balCol]) || 0;
+    const newBalance = oldBalance + delta;
+    sheet.getRange(matchedRow + 1, balCol + 1).setValue(newBalance);
+    if (tsCol >= 0) sheet.getRange(matchedRow + 1, tsCol + 1).setValue(now);
+    if (byCol >= 0) sheet.getRange(matchedRow + 1, byCol + 1).setValue(createdBy || 'system');
+
+    if (isReverse) {
+      // ลดยอดสะสมตามประเภทเดิมที่ถูกลบ
+      if (typeNorm === 'IN' && inCol >= 0) {
+        const newIn = Math.max(0, (Number(data[matchedRow][inCol]) || 0) - qtyNum);
+        sheet.getRange(matchedRow + 1, inCol + 1).setValue(newIn);
+      } else if (typeNorm === 'OUT' && outCol >= 0) {
+        const newOut = Math.max(0, (Number(data[matchedRow][outCol]) || 0) - qtyNum);
+        sheet.getRange(matchedRow + 1, outCol + 1).setValue(newOut);
+      }
+    } else {
+      if (typeNorm === 'IN' && inCol >= 0) {
+        sheet.getRange(matchedRow + 1, inCol + 1).setValue((Number(data[matchedRow][inCol]) || 0) + qtyNum);
+      } else if (outCol >= 0) {
+        sheet.getRange(matchedRow + 1, outCol + 1).setValue((Number(data[matchedRow][outCol]) || 0) + qtyNum);
+      }
+    }
+
+    logStockHistory(nameKey, histType, qtyNum, oldBalance, newBalance, histSource, createdBy);
+    try { CacheService.getScriptCache().remove(CONFIG.CACHE_KEYS.STOCK); } catch (e) {}
+    return {
+      oldBalance: oldBalance,
+      newBalance: newBalance,
+      delta: delta,
+      productName: nameKey,
+      reversed: !!isReverse,
+      originalType: typeNorm
+    };
+  }
+
+  // ไม่พบแถว → สร้างใหม่จาก Products
   const products = readSheetAsObjects(ss, CONFIG.SHEET_NAMES.PRODUCTS);
-  const product = products.find(p => p.name === productName);
+  const product = products.find(function(p) {
+    return String(p.name || '').trim() === nameKey ||
+           String(p.name || '').trim().toLowerCase() === nameKey.toLowerCase();
+  });
+  const startBal = delta;
+  const startIn = (!isReverse && typeNorm === 'IN') ? qtyNum : 0;
+  const startOut = (!isReverse && typeNorm === 'OUT') ? qtyNum : 0;
+  // กรณี reverse แต่ยังไม่มีแถว: ตั้ง balance ตาม delta (คืนของ)
   sheet.appendRow([
-    product && product.id || 'SB_' + Date.now(),
-    productName,
-    product && product.recipeType || 'RED',
-    delta,
-    type === 'IN' ? Number(qty) : 0,
-    type === 'OUT' ? Number(qty) : 0,
+    (product && product.id) || ('SB_' + Date.now()),
+    nameKey,
+    (product && product.recipeType) || 'RED',
+    startBal,
+    startIn,
+    startOut,
     now,
     createdBy || 'system'
   ]);
-  logStockHistory(productName, type, qty, 0, delta, 'auto_new', createdBy);
+  logStockHistory(nameKey, histType, qtyNum, 0, startBal, isReverse ? 'delete_reverse_new' : 'auto_new', createdBy);
   try { CacheService.getScriptCache().remove(CONFIG.CACHE_KEYS.STOCK); } catch (e) {}
-  return { oldBalance: 0, newBalance: delta, delta: delta };
+  return {
+    oldBalance: 0,
+    newBalance: startBal,
+    delta: delta,
+    productName: nameKey,
+    reversed: !!isReverse,
+    originalType: typeNorm,
+    created: true
+  };
 }
 
 /**

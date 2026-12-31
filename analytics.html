@@ -352,16 +352,16 @@ input:focus,select:focus{outline:none;border-color:#10b981!important;box-shadow:
   </section>
 
   <div class="text-center text-[11px] text-gray-600 py-6">
-    🍃 KRATOM POS · Advanced Analytics v16.0.3 · SAMSEE · ข้อมูลอัปเดตจาก Google Sheets / Local
+    🍃 KRATOM POS · Advanced Analytics v16.0.4 · SAMSEE · ข้อมูลอัปเดตจาก Google Sheets / Local
   </div>
 </main>
 
 <script>
 /* ============================================================
-   KRATOM POS — Advanced Analytics v16.0.3
+   KRATOM POS — Advanced Analytics v16.0.4
    Standalone page — does NOT modify existing files
    ============================================================ */
-const APP_VERSION = 'v16.0.3-ANALYTICS';
+const APP_VERSION = 'v16.0.4-ANALYTICS';
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const DAYS = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
 
@@ -374,18 +374,19 @@ const STATE = {
   period: 'thisMonth',
   customStart: null,
   customEnd: null,
-  charts: {}
+  charts: {},
+  lastSync: null
 };
 
-const money = n => '฿' + Math.round(Number(n)||0).toLocaleString('th-TH');
-const num = n => (Number(n)||0).toLocaleString('th-TH');
-const pct = n => (Number(n)||0).toFixed(1) + '%';
-const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '฿' + Math.round(Number(n) || 0).toLocaleString('th-TH');
+const num = n => Math.round(Number(n) || 0).toLocaleString('th-TH');
+const pct = n => (Number(n) || 0).toFixed(1) + '%';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function showToast(msg, type='success') {
+function showToast(msg, type = 'success') {
   const el = document.createElement('div');
-  el.className = 'toast ' + (type==='error'?'bg-red-500/90':type==='info'?'bg-blue-500/90':'bg-emerald-500/90');
-  el.innerHTML = '<i class="fa-solid '+(type==='error'?'fa-circle-xmark':'fa-circle-check')+'"></i> ' + esc(msg);
+  el.className = 'toast ' + (type === 'error' ? 'bg-red-500/90' : type === 'info' ? 'bg-blue-500/90' : 'bg-emerald-500/90');
+  el.innerHTML = '<i class="fa-solid ' + (type === 'error' ? 'fa-circle-xmark' : 'fa-circle-check') + '"></i> ' + esc(msg);
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 3200);
 }
@@ -404,25 +405,136 @@ function scrollToSection(id) {
   closeSidebar();
 }
 
+/* ---------- DATE HELPERS (timezone-safe, local) ---------- */
+function parseTs(v) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date) {
+    const t = v.getTime();
+    return isNaN(t) ? null : v;
+  }
+  if (typeof v === 'number' && isFinite(v)) {
+    // Google Sheets serial date (days since 1899-12-30)
+    if (v > 20000 && v < 100000) {
+      const d = new Date(Math.round((v - 25569) * 86400 * 1000));
+      return isNaN(d.getTime()) ? null : d;
+    }
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const s = String(v).trim();
+  if (!s) return null;
+  // YYYY-MM-DD only → local midnight
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const p = s.split('-').map(Number);
+    return new Date(p[0], p[1] - 1, p[2], 0, 0, 0, 0);
+  }
+  // YYYY-MM-DD HH:mm or ISO without Z
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) {
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0), 0);
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+}
+function endOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+}
+function addDays(d, n) {
+  const x = new Date(d.getTime());
+  x.setDate(x.getDate() + n);
+  return x;
+}
+
+function toNum(v) {
+  if (typeof v === 'number') return isFinite(v) ? v : 0;
+  if (v == null || v === '') return 0;
+  const n = Number(String(v).replace(/,/g, '').replace(/[^\d.-]/g, ''));
+  return isFinite(n) ? n : 0;
+}
+
+function normalizeLog(l) {
+  if (!l || typeof l !== 'object') return null;
+  const type = String(l.type || 'OUT').trim().toUpperCase() === 'IN' ? 'IN' : 'OUT';
+  const ts = parseTs(l.timestamp) || parseTs(l.createdAt);
+  return {
+    id: l.id,
+    timestamp: ts ? ts.toISOString() : (l.timestamp || ''),
+    _ts: ts,
+    type: type,
+    qty: Math.abs(toNum(l.qty)),
+    unitPrice: toNum(l.unitPrice),
+    total: toNum(l.total),
+    source: l.source || '',
+    paymentMethod: l.paymentMethod || '',
+    recipeType: String(l.recipeType || 'RED').trim().toUpperCase() || 'RED',
+    productName: String(l.productName || '').trim(),
+    action: l.action || '',
+    note: l.note || ''
+  };
+}
+
+function normalizeExpense(e) {
+  if (!e || typeof e !== 'object') return null;
+  const ts = parseTs(e.timestamp) || parseTs(e.createdAt) || parseTs(e.date);
+  return {
+    id: e.id,
+    timestamp: ts ? ts.toISOString() : (e.timestamp || ''),
+    _ts: ts,
+    category: e.category || 'OTHER',
+    amount: Math.abs(toNum(e.amount)),
+    paymentMethod: e.paymentMethod || '',
+    description: e.description || ''
+  };
+}
+
+function normalizeAllData() {
+  STATE.logs = (STATE.logs || []).map(normalizeLog).filter(Boolean);
+  STATE.expenses = (STATE.expenses || []).map(normalizeExpense).filter(Boolean);
+  STATE.products = (STATE.products || []).map(p => ({
+    id: p.id,
+    name: String(p.name || '').trim(),
+    recipeType: String(p.recipeType || 'RED').trim().toUpperCase() || 'RED',
+    price: toNum(p.price),
+    active: p.active !== false && p.active !== 'FALSE' && p.active !== 'false'
+  }));
+  if (STATE.config && typeof STATE.config !== 'object') STATE.config = {};
+}
+
 /* ---------- DATA LOADING ---------- */
 async function syncData() {
   const icon = document.getElementById('syncIcon');
   if (icon) icon.classList.add('fa-spin');
-  document.getElementById('syncStatus').innerHTML = '<span class="spinner mr-1"></span> กำลังโหลด...';
+  const statusEl = document.getElementById('syncStatus');
+  if (statusEl) statusEl.innerHTML = '<span class="spinner mr-1"></span> กำลังโหลด...';
   try {
     if (STATE.apiUrl) {
       const res = await fetch(STATE.apiUrl + '?action=GET_ALL&t=' + Date.now());
       const text = await res.text();
-      const data = JSON.parse(text);
-      if (data.status === 'success' || data.logs) {
+      let data;
+      try { data = JSON.parse(text); } catch (pe) {
+        throw new Error('JSON parse failed');
+      }
+      if (data && (data.status === 'success' || Array.isArray(data.logs))) {
         STATE.logs = data.logs || [];
         STATE.expenses = data.expenses || [];
         STATE.products = data.products || [];
         STATE.config = data.config || {};
-        try { localStorage.setItem('kratom_analytics_cache', JSON.stringify({ logs: STATE.logs, expenses: STATE.expenses, products: STATE.products, config: STATE.config, ts: Date.now() })); } catch(e){}
-        document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-cloud text-emerald-400 mr-1"></i> เชื่อมต่อ Google Sheets';
-        showToast('ซิงค์สำเร็จ');
-      } else throw new Error(data.message || 'API error');
+        normalizeAllData();
+        STATE.lastSync = new Date();
+        try {
+          localStorage.setItem('kratom_analytics_cache', JSON.stringify({
+            logs: STATE.logs, expenses: STATE.expenses, products: STATE.products, config: STATE.config, ts: Date.now()
+          }));
+        } catch (e) {}
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-cloud text-emerald-400 mr-1"></i> Sheets · ' + STATE.logs.length + ' logs · ' + STATE.expenses.length + ' exp';
+        showToast('ซิงค์สำเร็จ · ' + STATE.logs.length + ' รายการ');
+      } else {
+        throw new Error((data && data.message) || 'API error');
+      }
     } else {
       loadFromLocal();
     }
@@ -436,50 +548,96 @@ async function syncData() {
 }
 
 function loadFromLocal() {
+  const statusEl = document.getElementById('syncStatus');
   try {
-    const raw = localStorage.getItem('kratom_pos_data') || localStorage.getItem('kratom_dashboard_cache_v5') || localStorage.getItem('kratom_analytics_cache');
-    if (raw) {
+    const keys = ['kratom_analytics_cache', 'kratom_pos_data', 'kratom_dashboard_cache_v5', 'kratom_dashboard_cache'];
+    for (let i = 0; i < keys.length; i++) {
+      const raw = localStorage.getItem(keys[i]);
+      if (!raw) continue;
       const d = JSON.parse(raw);
-      STATE.logs = d.logs || (d.data && d.data.logs) || [];
-      STATE.expenses = d.expenses || (d.data && d.data.expenses) || [];
-      STATE.products = d.products || (d.data && d.data.products) || [];
-      STATE.config = d.config || (d.data && d.data.config) || {};
-      document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-database text-amber-400 mr-1"></i> Local / Cache';
-      return;
+      const logs = d.logs || (d.data && d.data.logs) || [];
+      const expenses = d.expenses || (d.data && d.data.expenses) || [];
+      const products = d.products || (d.data && d.data.products) || [];
+      const config = d.config || (d.data && d.data.config) || {};
+      if (logs.length || expenses.length || products.length) {
+        STATE.logs = logs;
+        STATE.expenses = expenses;
+        STATE.products = products;
+        STATE.config = config;
+        normalizeAllData();
+        if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-database text-amber-400 mr-1"></i> Local · ' + STATE.logs.length + ' logs';
+        return;
+      }
     }
-  } catch(e){}
-  document.getElementById('syncStatus').innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400 mr-1"></i> ไม่มีข้อมูล';
+  } catch (e) { console.warn(e); }
+  if (statusEl) statusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-red-400 mr-1"></i> ไม่มีข้อมูล';
 }
 
 /* ---------- PERIOD ---------- */
 function getRange(period, customStart, customEnd) {
   const now = new Date();
-  let start, end = new Date(now.getTime() + 86400000);
+  const today0 = startOfDay(now);
+  let start = today0;
+  let end = endOfDay(now);
+
   if (customStart && customEnd) {
-    start = new Date(customStart);
-    end = new Date(customEnd);
-    if (end.getTime() === start.getTime()) end = new Date(start.getTime() + 86400000);
-  } else {
-    switch (period) {
-      case 'today': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
-      case 'yesterday': start = new Date(now.getFullYear(), now.getMonth(), now.getDate()-1); end = new Date(now.getFullYear(), now.getMonth(), now.getDate()); break;
-      case '7days': start = new Date(now.getTime() - 7*86400000); break;
-      case 'thisWeek': {
-        const d = now.getDay();
-        const diff = d === 0 ? 6 : d - 1;
-        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diff);
-        start.setHours(0,0,0,0);
-        break;
-      }
-      case 'thisMonth': start = new Date(now.getFullYear(), now.getMonth(), 1); break;
-      case 'lastMonth': start = new Date(now.getFullYear(), now.getMonth()-1, 1); end = new Date(now.getFullYear(), now.getMonth(), 1); break;
-      case '30days': start = new Date(now.getTime() - 30*86400000); break;
-      case '90days': start = new Date(now.getTime() - 90*86400000); break;
-      case 'all': start = new Date(0); break;
-      default: start = new Date(now.getFullYear(), now.getMonth(), 1);
+    start = startOfDay(parseTs(customStart) || today0);
+    end = endOfDay(parseTs(customEnd) || now);
+    if (end < start) { const t = start; start = end; end = t; }
+    return { start, end };
+  }
+
+  switch (period) {
+    case 'today':
+      start = today0;
+      end = endOfDay(now);
+      break;
+    case 'yesterday':
+      start = startOfDay(addDays(today0, -1));
+      end = endOfDay(addDays(today0, -1));
+      break;
+    case '7days':
+      start = startOfDay(addDays(today0, -6));
+      end = endOfDay(now);
+      break;
+    case 'thisWeek': {
+      const d = now.getDay();
+      const diff = d === 0 ? 6 : d - 1; // Monday start
+      start = startOfDay(addDays(today0, -diff));
+      end = endOfDay(now);
+      break;
     }
+    case 'thisMonth':
+      start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      end = endOfDay(now);
+      break;
+    case 'lastMonth':
+      start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0);
+      end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999); // last day prev month
+      break;
+    case '30days':
+      start = startOfDay(addDays(today0, -29));
+      end = endOfDay(now);
+      break;
+    case '90days':
+      start = startOfDay(addDays(today0, -89));
+      end = endOfDay(now);
+      break;
+    case 'all':
+      start = new Date(2000, 0, 1);
+      end = endOfDay(now);
+      break;
+    default:
+      start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      end = endOfDay(now);
   }
   return { start, end };
+}
+
+function countDaysInRange(start, end) {
+  const s = startOfDay(start).getTime();
+  const e = startOfDay(end).getTime();
+  return Math.max(1, Math.round((e - s) / 86400000) + 1);
 }
 
 function setPeriod(p, el) {
@@ -503,110 +661,195 @@ function applyCustomPeriod() {
   showToast('กรองช่วงกำหนดเอง');
 }
 
+function inRange(ts, start, end) {
+  if (!ts) return false;
+  const t = ts instanceof Date ? ts.getTime() : parseTs(ts);
+  if (!t) return false;
+  const ms = t instanceof Date ? t.getTime() : t;
+  return ms >= start.getTime() && ms <= end.getTime();
+}
+
 function filteredSales() {
   const { start, end } = getRange(STATE.period, STATE.customStart, STATE.customEnd);
-  return (STATE.logs || []).filter(l => l.type === 'OUT' && new Date(l.timestamp) >= start && new Date(l.timestamp) < end);
+  return (STATE.logs || []).filter(l => l.type === 'OUT' && inRange(l._ts || l.timestamp, start, end));
 }
+
 function filteredExpenses() {
   const { start, end } = getRange(STATE.period, STATE.customStart, STATE.customEnd);
-  return (STATE.expenses || []).filter(e => new Date(e.timestamp) >= start && new Date(e.timestamp) < end);
+  return (STATE.expenses || []).filter(e => inRange(e._ts || e.timestamp, start, end));
 }
 
+/* ---------- COST (aligned with POS index.html) ---------- */
 function getUnitCost(rt) {
   const c = STATE.config || {};
-  const lc = Number(c.costLeaves || 100);
-  const r = Number(c.ratio || 25);
-  const e = Number(c.extractPercent || 80) / 100;
-  const lb = (1 / (r * e)) * lc;
-  const bc = Number(c.costBottle || 5);
-  const hc = Number(c.costHidden || 4);
-  if (rt === 'RED') return lb + bc + hc + (20/60)*Number(c.costSyrupRed||54) + (1/3)*Number(c.costCokeRed||26);
-  if (rt === 'ORIGINAL') return lb + bc + hc;
-  return lb + bc + hc + (20/60)*Number(c.costSyrupBm||34) + (1/3)*Number(c.costCokeBm||26) + 3.33*Number(c.costPlumBm||1);
+  const leafKg = toNum(c.costLeaves) || 100;
+  const ratio = toNum(c.ratio) || 25;
+  const extract = (toNum(c.extractPercent) || 80) / 100;
+  const leafPerBottle = (1 / (ratio * Math.max(extract, 0.01))) * leafKg;
+  const bottleCost = toNum(c.costBottle) || 5;
+  const hiddenCost = toNum(c.costHidden) || 4;
+  const yieldFactor = Math.max(0.01, Math.min(1, (toNum(c.mixYieldPercent) || 90) / 100));
+  const base = toNum(c.mixBaseWater) || 21;
+  const bottlePerL = toNum(c.mixBottlePerLiter) || 1;
+  const recipe = String(rt || 'RED').toUpperCase();
+
+  const ings = recipe === 'RED' ? c.redIngredients : (recipe === 'ORIGINAL' ? null : c.bmIngredients);
+  if (Array.isArray(ings) && ings.length > 0) {
+    const enabled = ings.filter(i => i && i.enabled !== false && i.enabled !== 'FALSE');
+    let extraVolPerBase = 0;
+    enabled.forEach(ing => {
+      if (ing.unit === 'L') extraVolPerBase += toNum(ing.qty);
+      else if (ing.unit === 'ml') extraVolPerBase += toNum(ing.qty) / 1000;
+    });
+    const multiplier = 1 + extraVolPerBase / Math.max(base, 0.01);
+    const rawPerBottle = 1 / (multiplier * yieldFactor * Math.max(bottlePerL, 0.01));
+    let totalCost = leafPerBottle + bottleCost + hiddenCost;
+    enabled.forEach(ing => {
+      const value = rawPerBottle * (toNum(ing.qty) / Math.max(base, 0.01));
+      const pricePer = toNum(ing.pricePer) || 1;
+      totalCost += value * (toNum(ing.price) / pricePer);
+    });
+    return totalCost;
+  }
+
+  if (recipe === 'RED') {
+    const syrupCost = (toNum(c.mixSyrupPerLiter) || 20) / (toNum(c.mixSyrupPerBottle) || 60) * (toNum(c.costSyrupRed) || 54);
+    const cokeCost = (1 / 3) * (toNum(c.costCokeRed) || 26);
+    return leafPerBottle + bottleCost + hiddenCost + syrupCost + cokeCost;
+  }
+  if (recipe === 'ORIGINAL') {
+    return leafPerBottle + bottleCost + hiddenCost;
+  }
+  // BM / default
+  const syrupCost = (toNum(c.mixSyrupPerLiter) || 20) / (toNum(c.mixSyrupPerBottle) || 60) * (toNum(c.costSyrupBm) || 34);
+  const cokeCost = (1 / 3) * (toNum(c.costCokeBm) || 26);
+  const plumCost = (toNum(c.mixPlumPerLiter) || 3.33) * (toNum(c.costPlumBm) || 1);
+  return leafPerBottle + bottleCost + hiddenCost + syrupCost + cokeCost + plumCost;
 }
 
-function getStock(name, id) {
+function getStock(name) {
+  const key = String(name || '').trim().toLowerCase();
   let inQ = 0, outQ = 0;
   (STATE.logs || []).forEach(l => {
-    if (l.productName === name) {
-      if (l.type === 'IN') inQ += Number(l.qty||0);
-      if (l.type === 'OUT') outQ += Number(l.qty||0);
-    }
+    if (String(l.productName || '').trim().toLowerCase() !== key) return;
+    if (l.type === 'IN') inQ += toNum(l.qty);
+    else if (l.type === 'OUT') outQ += toNum(l.qty);
   });
   return inQ - outQ;
 }
 
+function saleRevenue(l) {
+  // prefer total; fallback qty * unitPrice; fallback qty * product price
+  if (toNum(l.total) > 0) return toNum(l.total);
+  if (toNum(l.unitPrice) > 0) return toNum(l.qty) * toNum(l.unitPrice);
+  const p = (STATE.products || []).find(x => String(x.name || '').trim().toLowerCase() === String(l.productName || '').trim().toLowerCase());
+  if (p && toNum(p.price) > 0) return toNum(l.qty) * toNum(p.price);
+  return 0;
+}
+
 /* ---------- RENDER ---------- */
 function renderAll() {
-  const sales = filteredSales();
-  const exps = filteredExpenses();
-  const rev = sales.reduce((s,l) => s + Number(l.total||0), 0);
-  const vol = sales.reduce((s,l) => s + Number(l.qty||0), 0);
-  const bills = sales.length;
-  let cogs = 0;
-  sales.forEach(l => { cogs += Number(l.qty||0) * getUnitCost(l.recipeType || 'RED'); });
-  const exp = exps.reduce((s,e) => s + Number(e.amount||0), 0);
-  const gp = rev - cogs;
-  const np = gp - exp;
-  const days = Math.max(1, Math.ceil((getRange(STATE.period, STATE.customStart, STATE.customEnd).end - getRange(STATE.period, STATE.customStart, STATE.customEnd).start) / 86400000));
+  try {
+    const range = getRange(STATE.period, STATE.customStart, STATE.customEnd);
+    const sales = filteredSales();
+    const exps = filteredExpenses();
+    const rev = sales.reduce((s, l) => s + saleRevenue(l), 0);
+    const vol = sales.reduce((s, l) => s + toNum(l.qty), 0);
+    const bills = sales.length;
+    let cogs = 0;
+    sales.forEach(l => { cogs += toNum(l.qty) * getUnitCost(l.recipeType || 'RED'); });
+    const exp = exps.reduce((s, e) => s + toNum(e.amount), 0);
+    const gp = rev - cogs;
+    const np = gp - exp;
+    const days = countDaysInRange(range.start, range.end);
 
-  // Overview
-  document.getElementById('ovRev').textContent = money(rev);
-  document.getElementById('ovRevSub').textContent = money(rev/days) + ' / วัน';
-  document.getElementById('ovVol').textContent = num(vol);
-  document.getElementById('ovVolSub').textContent = (vol/days).toFixed(1) + ' ขวด/วัน';
-  document.getElementById('ovProfit').textContent = money(np);
-  document.getElementById('ovProfitSub').textContent = rev > 0 ? pct((np/rev)*100) + ' margin' : '—';
-  document.getElementById('ovBills').textContent = num(bills);
-  document.getElementById('ovBillsSub').textContent = bills > 0 ? money(rev/bills) + ' ATV' : '—';
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
 
-  renderCharts(sales, rev, vol);
-  renderPnL(rev, cogs, gp, exp, np);
-  renderBreakEven(rev, vol, cogs, exp);
-  renderRatios(rev, vol, cogs, exp, bills);
-  renderABC(sales);
-  renderVelocity(sales, days);
-  renderTopAndDead(sales);
-  renderGrowth(sales, days);
-  renderKPI(rev, vol, np);
-  renderHealth(rev, vol, np, gp, bills, days);
-  renderInsights(rev, vol, np, gp, cogs, exp, sales, days);
+    setText('ovRev', money(rev));
+    setText('ovRevSub', money(rev / days) + ' / วัน · ' + days + ' วัน');
+    setText('ovVol', num(vol));
+    setText('ovVolSub', (vol / days).toFixed(1) + ' ขวด/วัน');
+    setText('ovProfit', money(np));
+    setText('ovProfitSub', rev > 0 ? pct((np / rev) * 100) + ' margin' : '—');
+    setText('ovBills', num(bills));
+    setText('ovBillsSub', bills > 0 ? money(rev / bills) + ' / บิล' : '—');
+
+    renderCharts(sales, rev, vol, range);
+    renderPnL(rev, cogs, gp, exp, np);
+    renderBreakEven(rev, vol, cogs, exp);
+    renderRatios(rev, vol, cogs, exp, bills);
+    renderABC(sales);
+    renderVelocity(sales, days);
+    renderTopAndDead(sales);
+    renderGrowth(sales, days, range);
+    renderKPI(rev, vol, np, days);
+    renderHealth(rev, vol, np, gp, bills, days);
+    renderInsights(rev, vol, np, gp, cogs, exp, sales, days, bills);
+  } catch (err) {
+    console.error('[renderAll]', err);
+    showToast('คำนวณผิดพลาด: ' + err.message, 'error');
+  }
 }
 
 function destroyChart(key) {
-  if (STATE.charts[key]) { try { STATE.charts[key].destroy(); } catch(e){} STATE.charts[key] = null; }
+  if (STATE.charts[key]) {
+    try { STATE.charts[key].destroy(); } catch (e) {}
+    STATE.charts[key] = null;
+  }
 }
 
-function renderCharts(sales, rev, vol) {
-  // Daily revenue
+function renderCharts(sales, rev, vol, range) {
+  // Daily revenue in range
   const byDay = {};
   sales.forEach(l => {
-    const d = new Date(l.timestamp);
-    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-    if (!byDay[k]) byDay[k] = 0;
-    byDay[k] += Number(l.total||0);
+    const d = parseTs(l._ts || l.timestamp);
+    if (!d) return;
+    const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (!byDay[k]) byDay[k] = { rev: 0, vol: 0 };
+    byDay[k].rev += saleRevenue(l);
+    byDay[k].vol += toNum(l.qty);
   });
-  const daysSorted = Object.keys(byDay).sort();
-  const last30 = daysSorted.slice(-30);
+  const dayKeys = Object.keys(byDay).sort();
+  // limit labels if too many
+  const showKeys = dayKeys.length > 31 ? dayKeys.slice(-31) : dayKeys;
+
   destroyChart('revDaily');
   const ctx1 = document.getElementById('chartRevenueDaily');
   if (ctx1) {
     STATE.charts.revDaily = new Chart(ctx1.getContext('2d'), {
       type: 'line',
       data: {
-        labels: last30.map(k => { const p = k.split('-'); return p[2]+'/'+p[1]; }),
-        datasets: [{ label: 'รายได้', data: last30.map(k => byDay[k]), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,.15)', fill: true, tension: 0.35, borderWidth: 2, pointRadius: 2 }]
+        labels: showKeys.map(k => {
+          const p = k.split('-');
+          return Number(p[2]) + '/' + Number(p[1]);
+        }),
+        datasets: [{
+          label: 'รายได้',
+          data: showKeys.map(k => byDay[k].rev),
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16,185,129,.15)',
+          fill: true,
+          tension: 0.3,
+          pointRadius: showKeys.length > 20 ? 0 : 3
+        }]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }, y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#9ca3af', font: { size: 9 }, maxRotation: 0 }, grid: { display: false } },
+          y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }
+        }
+      }
     });
   }
 
   // Recipe share
   const byRecipe = { RED: 0, BM: 0, ORIGINAL: 0 };
   sales.forEach(l => {
-    const rt = l.recipeType || 'RED';
-    if (byRecipe[rt] !== undefined) byRecipe[rt] += Number(l.total||0);
-    else byRecipe[rt] = Number(l.total||0);
+    const rt = String(l.recipeType || 'RED').toUpperCase();
+    if (byRecipe[rt] === undefined) byRecipe[rt] = 0;
+    byRecipe[rt] += toNum(l.qty);
   });
   destroyChart('recipe');
   const ctx2 = document.getElementById('chartRecipeShare');
@@ -615,50 +858,59 @@ function renderCharts(sales, rev, vol) {
       type: 'doughnut',
       data: {
         labels: ['ฝาแดง', 'BM', 'Original'],
-        datasets: [{ data: [byRecipe.RED, byRecipe.BM, byRecipe.ORIGINAL], backgroundColor: ['#ef4444', '#f59e0b', '#9ca3af'], borderWidth: 0 }]
+        datasets: [{
+          data: [byRecipe.RED || 0, byRecipe.BM || 0, byRecipe.ORIGINAL || 0],
+          backgroundColor: ['#ef4444', '#f59e0b', '#9ca3af'],
+          borderWidth: 0
+        }]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 11 } } } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', boxWidth: 12, font: { size: 11 } } } }
+      }
     });
   }
 
-  // Cashflow (simple daily net)
-  const cashByDay = {};
-  sales.forEach(l => {
-    const d = new Date(l.timestamp);
-    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-    if (!cashByDay[k]) cashByDay[k] = { in: 0, out: 0 };
-    cashByDay[k].in += Number(l.total||0);
-  });
+  // Cashflow: daily rev vs expense
+  const expByDay = {};
   filteredExpenses().forEach(e => {
-    const d = new Date(e.timestamp);
-    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-    if (!cashByDay[k]) cashByDay[k] = { in: 0, out: 0 };
-    cashByDay[k].out += Number(e.amount||0);
+    const d = parseTs(e._ts || e.timestamp);
+    if (!d) return;
+    const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    expByDay[k] = (expByDay[k] || 0) + toNum(e.amount);
   });
-  const cashDays = Object.keys(cashByDay).sort().slice(-20);
+  const allDays = Array.from(new Set([...Object.keys(byDay), ...Object.keys(expByDay)])).sort();
+  const showDays = allDays.length > 31 ? allDays.slice(-31) : allDays;
   destroyChart('cash');
   const ctx3 = document.getElementById('chartCashflow');
   if (ctx3) {
     STATE.charts.cash = new Chart(ctx3.getContext('2d'), {
       type: 'bar',
       data: {
-        labels: cashDays.map(k => { const p = k.split('-'); return p[2]+'/'+p[1]; }),
+        labels: showDays.map(k => { const p = k.split('-'); return Number(p[2]) + '/' + Number(p[1]); }),
         datasets: [
-          { label: 'เข้า', data: cashDays.map(k => cashByDay[k].in), backgroundColor: 'rgba(16,185,129,.7)' },
-          { label: 'ออก', data: cashDays.map(k => -cashByDay[k].out), backgroundColor: 'rgba(239,68,68,.7)' }
+          { label: 'รายรับ', data: showDays.map(k => (byDay[k] && byDay[k].rev) || 0), backgroundColor: 'rgba(16,185,129,.65)', borderRadius: 4 },
+          { label: 'รายจ่าย', data: showDays.map(k => expByDay[k] || 0), backgroundColor: 'rgba(239,68,68,.55)', borderRadius: 4 }
         ]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#9ca3af', font: { size: 10 } } } }, scales: { x: { stacked: true, ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { display: false } }, y: { stacked: true, ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#9ca3af', boxWidth: 10, font: { size: 10 } } } },
+        scales: {
+          x: { stacked: false, ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { display: false } },
+          y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }
+        }
+      }
     });
   }
 
-  // Monthly trend (last 6 months)
+  // Monthly trend (last 6 months) — all OUT logs
   const byMonth = {};
   (STATE.logs || []).filter(l => l.type === 'OUT').forEach(l => {
-    const d = new Date(l.timestamp);
-    const k = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
-    if (!byMonth[k]) byMonth[k] = 0;
-    byMonth[k] += Number(l.total||0);
+    const d = parseTs(l._ts || l.timestamp);
+    if (!d) return;
+    const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    byMonth[k] = (byMonth[k] || 0) + saleRevenue(l);
   });
   const months = Object.keys(byMonth).sort().slice(-6);
   destroyChart('monthly');
@@ -667,16 +919,29 @@ function renderCharts(sales, rev, vol) {
     STATE.charts.monthly = new Chart(ctx4.getContext('2d'), {
       type: 'bar',
       data: {
-        labels: months.map(k => { const p = k.split('-'); return MONTHS[Number(p[1])-1] + ' ' + (Number(p[0])+543).toString().slice(-2); }),
+        labels: months.map(k => {
+          const p = k.split('-');
+          return MONTHS[Number(p[1]) - 1] + ' ' + (Number(p[0]) + 543).toString().slice(-2);
+        }),
         datasets: [{ label: 'รายได้', data: months.map(k => byMonth[k]), backgroundColor: 'rgba(16,185,129,.65)', borderRadius: 6 }]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#9ca3af', font: { size: 10 } }, grid: { display: false } },
+          y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }
+        }
+      }
     });
   }
 
   // Weekday pattern
-  const byWd = [0,0,0,0,0,0,0];
-  sales.forEach(l => { byWd[new Date(l.timestamp).getDay()] += Number(l.total||0); });
+  const byWd = [0, 0, 0, 0, 0, 0, 0];
+  sales.forEach(l => {
+    const d = parseTs(l._ts || l.timestamp);
+    if (d) byWd[d.getDay()] += saleRevenue(l);
+  });
   destroyChart('weekday');
   const ctx5 = document.getElementById('chartWeekday');
   if (ctx5) {
@@ -684,13 +949,20 @@ function renderCharts(sales, rev, vol) {
       type: 'bar',
       data: {
         labels: DAYS,
-        datasets: [{ label: 'รายได้', data: byWd, backgroundColor: ['#6b7280','#10b981','#3b82f6','#8b5cf6','#f59e0b','#ef4444','#06b6d4'], borderRadius: 6 }]
+        datasets: [{ label: 'รายได้', data: byWd, backgroundColor: ['#6b7280', '#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ef4444', '#06b6d4'], borderRadius: 6 }]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#9ca3af' }, grid: { display: false } }, y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#9ca3af' }, grid: { display: false } },
+          y: { ticks: { color: '#9ca3af', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,.04)' } }
+        }
+      }
     });
   }
 
-  // Market share pie (same as recipe for now)
+  // Market share pie
   destroyChart('ms');
   const ctx6 = document.getElementById('chartMarketShare');
   if (ctx6) {
@@ -698,163 +970,226 @@ function renderCharts(sales, rev, vol) {
       type: 'pie',
       data: {
         labels: ['ฝาแดง', 'BM', 'Original'],
-        datasets: [{ data: [byRecipe.RED, byRecipe.BM, byRecipe.ORIGINAL], backgroundColor: ['#ef4444', '#f59e0b', '#9ca3af'], borderWidth: 0 }]
+        datasets: [{
+          data: [byRecipe.RED || 0, byRecipe.BM || 0, byRecipe.ORIGINAL || 0],
+          backgroundColor: ['#ef4444', '#f59e0b', '#9ca3af'],
+          borderWidth: 0
+        }]
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 10 } } } } }
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', boxWidth: 12, font: { size: 11 } } } }
+      }
     });
   }
 }
 
 function renderPnL(rev, cogs, gp, exp, np) {
-  document.getElementById('pnlRev').textContent = money(rev);
-  document.getElementById('pnlCogs').textContent = '-' + money(cogs);
-  document.getElementById('pnlGP').textContent = money(gp);
-  document.getElementById('pnlGP').className = gp >= 0 ? 'font-bold text-emerald-400' : 'font-bold text-red-400';
-  document.getElementById('pnlExp').textContent = '-' + money(exp);
-  document.getElementById('pnlNP').textContent = money(np);
-  document.getElementById('pnlGM').textContent = rev > 0 ? pct((gp/rev)*100) : '—';
-  document.getElementById('pnlNM').textContent = rev > 0 ? pct((np/rev)*100) : '—';
-  document.getElementById('pnlER').textContent = rev > 0 ? pct((exp/rev)*100) : '—';
+  const set = (id, v, cls) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = v;
+    if (cls) el.className = cls;
+  };
+  set('pnlRev', money(rev), 'font-bold text-emerald-400');
+  set('pnlCogs', money(cogs), 'font-bold text-red-400');
+  set('pnlGP', money(gp), 'font-bold ' + (gp >= 0 ? 'text-emerald-400' : 'text-red-400'));
+  set('pnlExp', money(exp), 'font-bold text-amber-400');
+  set('pnlNP', money(np), 'font-bold ' + (np >= 0 ? 'text-emerald-400' : 'text-red-400'));
+  const gm = rev > 0 ? (gp / rev) * 100 : 0;
+  const nm = rev > 0 ? (np / rev) * 100 : 0;
+  set('pnlGM', pct(gm));
+  set('pnlNM', pct(nm));
 }
 
 function renderBreakEven(rev, vol, cogs, exp) {
-  const avgPrice = vol > 0 ? rev / vol : 35;
-  const avgCost = vol > 0 ? cogs / vol : 15;
-  const cm = avgPrice - avgCost;
-  const fixed = Math.max(0, exp);
-  const beUnits = cm > 0 ? Math.ceil(fixed / cm) : 0;
-  const beRev = beUnits * avgPrice;
-  const mos = rev > 0 && beRev > 0 ? Math.max(0, ((rev - beRev) / rev) * 100) : 100;
-  document.getElementById('beUnits').textContent = num(beUnits);
-  document.getElementById('beRev').textContent = money(beRev);
-  document.getElementById('beCM').textContent = money(cm);
-  document.getElementById('beMOS').textContent = pct(mos);
-  document.getElementById('beMOS').style.color = mos > 30 ? '#10b981' : mos > 10 ? '#f59e0b' : '#ef4444';
-  document.getElementById('beFixed').textContent = money(fixed);
+  const unitPrice = vol > 0 ? rev / vol : 0;
+  const unitCost = vol > 0 ? cogs / vol : 0;
+  const unitContrib = unitPrice - unitCost;
+  const beUnits = unitContrib > 0 ? exp / unitContrib : 0;
+  const beRevAmt = beUnits * unitPrice;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('beUnits', num(Math.ceil(beUnits)));
+  set('beRev', money(beRevAmt));
+  set('beCM', pct(unitPrice > 0 ? (unitContrib / unitPrice) * 100 : 0));
+  set('beMOS', rev > 0 ? pct(Math.max(-999, ((rev - beRevAmt) / rev) * 100)) : '—');
+  set('beFixed', money(exp));
 }
 
 function renderRatios(rev, vol, cogs, exp, bills) {
-  const asp = vol > 0 ? rev / vol : 0;
-  const auc = vol > 0 ? cogs / vol : 0;
-  document.getElementById('rASP').textContent = money(asp);
-  document.getElementById('rAUC').textContent = money(auc);
-  document.getElementById('rUP').textContent = money(asp - auc);
-  document.getElementById('rATV').textContent = bills > 0 ? money(rev / bills) : '—';
-  document.getElementById('rCOGS').textContent = rev > 0 ? pct((cogs/rev)*100) : '—';
-  document.getElementById('rOPEX').textContent = rev > 0 ? pct((exp/rev)*100) : '—';
+  const unitCost = vol > 0 ? cogs / vol : 0;
+  const unitPrice = vol > 0 ? rev / vol : 0;
+  const unitProfit = unitPrice - unitCost;
+  const atv = bills > 0 ? rev / bills : 0;
+  const cogsPct = rev > 0 ? (cogs / rev) * 100 : 0;
+  const opexPct = rev > 0 ? (exp / rev) * 100 : 0;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('rAUC', money(unitCost));
+  set('rUP', money(unitProfit));
+  set('rATV', money(atv));
+  set('rCOGS', pct(cogsPct));
+  set('rOPEX', pct(opexPct));
+  // also fill pnl expense ratio
+  set('pnlER', pct(opexPct));
 }
+function gpSafe(rev, cogs) { return rev - cogs; }
 
 function renderABC(sales) {
-  const byProd = {};
+  const map = {};
   sales.forEach(l => {
-    const n = l.productName || 'Unknown';
-    if (!byProd[n]) byProd[n] = 0;
-    byProd[n] += Number(l.total||0);
+    const name = String(l.productName || 'ไม่ระบุ').trim() || 'ไม่ระบุ';
+    if (!map[name]) map[name] = { rev: 0, qty: 0 };
+    map[name].rev += saleRevenue(l);
+    map[name].qty += toNum(l.qty);
   });
-  const total = Object.values(byProd).reduce((a,b)=>a+b,0) || 1;
-  const sorted = Object.entries(byProd).sort((a,b)=>b[1]-a[1]);
+  const items = Object.entries(map).map(([name, v]) => ({ name, rev: v.rev, qty: v.qty })).sort((a, b) => b.rev - a.rev);
+  const totalRev = items.reduce((s, i) => s + i.rev, 0) || 1;
   let cum = 0;
-  const tbody = document.querySelector('#abcTable tbody');
-  tbody.innerHTML = '';
-  sorted.forEach(([name, val]) => {
-    cum += val;
-    const p = (val / total) * 100;
-    const cp = (cum / total) * 100;
-    let cls = 'C', clsHtml = '<span class="abc-C">C</span>';
-    if (cp <= 80) { cls = 'A'; clsHtml = '<span class="abc-A">A</span>'; }
-    else if (cp <= 95) { cls = 'B'; clsHtml = '<span class="abc-B">B</span>'; }
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="text-white font-medium truncate max-w-[140px]">${esc(name)}</td><td class="num">${money(val)}</td><td class="num">${p.toFixed(1)}%</td><td class="num">${cp.toFixed(1)}%</td><td>${clsHtml}</td>`;
-    tbody.appendChild(tr);
+  items.forEach(i => {
+    cum += i.rev;
+    const share = (cum / totalRev) * 100;
+    i.class = share <= 80 ? 'A' : share <= 95 ? 'B' : 'C';
+    i.pct = (i.rev / totalRev) * 100;
   });
-  if (sorted.length === 0) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500 py-6">ไม่มีข้อมูล</td></tr>';
+  const tbody = document.querySelector('#abcTable tbody');
+  if (!tbody) return;
+  tbody.innerHTML = items.length ? items.map(i => {
+    const color = i.class === 'A' ? 'text-emerald-400' : i.class === 'B' ? 'text-amber-400' : 'text-gray-400';
+    return `<tr>
+      <td class="text-white font-medium truncate max-w-[140px]">${esc(i.name)}</td>
+      <td class="num">${num(i.qty)}</td>
+      <td class="num text-emerald-400">${money(i.rev)}</td>
+      <td class="num">${pct(i.pct)}</td>
+      <td class="num font-bold ${color}">${i.class}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="text-center text-gray-500 py-4">ไม่มีข้อมูลขายในช่วงนี้</td></tr>';
 }
 
 function renderVelocity(sales, days) {
-  const byProd = {};
+  const map = {};
   sales.forEach(l => {
-    const n = l.productName || 'Unknown';
-    if (!byProd[n]) byProd[n] = { qty: 0, rev: 0, rt: l.recipeType || 'RED' };
-    byProd[n].qty += Number(l.qty||0);
-    byProd[n].rev += Number(l.total||0);
+    const name = String(l.productName || '').trim() || 'ไม่ระบุ';
+    if (!map[name]) map[name] = { qty: 0, rev: 0, recipeType: l.recipeType || 'RED' };
+    map[name].qty += toNum(l.qty);
+    map[name].rev += saleRevenue(l);
   });
+  const rows = Object.entries(map).map(([name, v]) => {
+    const unitCost = getUnitCost(v.recipeType);
+    const unitPrice = v.qty > 0 ? v.rev / v.qty : 0;
+    const unitProfit = unitPrice - unitCost;
+    return {
+      name,
+      vel: v.qty / days,
+      unitProfit,
+      contrib: unitProfit * v.qty,
+      stock: getStock(name)
+    };
+  }).sort((a, b) => b.vel - a.vel);
+
   const tbody = document.querySelector('#velTable tbody');
-  tbody.innerHTML = '';
-  Object.entries(byProd).sort((a,b)=>b[1].qty-a[1].qty).forEach(([name, d]) => {
-    const vel = d.qty / days;
-    const unitCost = getUnitCost(d.rt);
-    const price = d.qty > 0 ? d.rev / d.qty : 0;
-    const unitProfit = price - unitCost;
-    const contrib = unitProfit * d.qty;
-    const stock = getStock(name);
-    const tr = document.createElement('tr');
-    tr.innerHTML = `<td class="text-white font-medium truncate max-w-[120px]">${esc(name)}</td><td class="num">${vel.toFixed(1)}</td><td class="num text-emerald-400">${money(unitProfit)}</td><td class="num">${money(contrib)}</td><td class="num ${stock<=5?'text-red-400':stock<=15?'text-amber-400':'text-emerald-400'}">${stock}</td>`;
-    tbody.appendChild(tr);
-  });
-  if (Object.keys(byProd).length === 0) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500 py-6">ไม่มีข้อมูล</td></tr>';
+  if (!tbody) return;
+  tbody.innerHTML = rows.length ? rows.map(r => {
+    const sc = r.stock <= 5 ? 'text-red-400' : r.stock <= 15 ? 'text-amber-400' : 'text-emerald-400';
+    return `<tr>
+      <td class="text-white font-medium truncate max-w-[120px]">${esc(r.name)}</td>
+      <td class="num">${r.vel.toFixed(1)}</td>
+      <td class="num text-emerald-400">${money(r.unitProfit)}</td>
+      <td class="num">${money(r.contrib)}</td>
+      <td class="num ${sc}">${r.stock}</td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="5" class="text-center text-gray-500 py-4">ไม่มีข้อมูล</td></tr>';
 }
 
 function renderTopAndDead(sales) {
-  const byProd = {};
+  const map = {};
   sales.forEach(l => {
-    const n = l.productName || 'Unknown';
-    if (!byProd[n]) byProd[n] = 0;
-    byProd[n] += Number(l.total||0);
+    const name = String(l.productName || '').trim();
+    if (!name) return;
+    map[name] = (map[name] || 0) + saleRevenue(l);
   });
-  const top = Object.entries(byProd).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const top = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const soldNames = new Set(Object.keys(map));
+  const dead = (STATE.products || []).filter(p => p.name && !soldNames.has(p.name));
+
   const topEl = document.getElementById('topProducts');
-  topEl.innerHTML = top.length ? top.map((t,i) => `<div class="flex justify-between items-center text-sm py-1.5 border-b border-white/5"><span>${['🥇','🥈','🥉','4️⃣','5️⃣'][i]} ${esc(t[0])}</span><span class="font-bold text-emerald-400">${money(t[1])}</span></div>`).join('') : '<div class="text-gray-500 text-sm">ไม่มีข้อมูล</div>';
-
-  const soldNames = new Set(sales.map(l => l.productName));
-  const dead = (STATE.products || []).filter(p => !soldNames.has(p.name));
+  if (topEl) {
+    topEl.innerHTML = top.length ? top.map((t, i) =>
+      `<div class="flex justify-between py-1.5 border-b border-white/5"><span class="text-gray-300">${i + 1}. ${esc(t[0])}</span><span class="font-bold text-emerald-400">${money(t[1])}</span></div>`
+    ).join('') : '<div class="text-gray-500 text-sm">ไม่มีข้อมูล</div>';
+  }
   const deadEl = document.getElementById('deadStock');
-  deadEl.innerHTML = dead.length ? dead.map(p => {
-    const s = getStock(p.name, p.id);
-    return `<div class="flex justify-between items-center text-sm py-1.5 border-b border-white/5"><span class="text-gray-300">${esc(p.name)}</span><span class="text-red-400 font-bold">${s} ขวด</span></div>`;
-  }).join('') : '<div class="text-emerald-400 text-sm">✅ ไม่มี Dead Stock</div>';
+  if (deadEl) {
+    deadEl.innerHTML = dead.length ? dead.map(p =>
+      `<div class="text-sm text-gray-400 py-1">• ${esc(p.name)}</div>`
+    ).join('') : '<div class="text-emerald-400 text-sm">สินค้าทุกตัวมีการขายในช่วงนี้</div>';
+  }
 }
 
-function renderGrowth(sales, days) {
+function renderGrowth(sales, days, range) {
   const now = new Date();
+  const today0 = startOfDay(now);
+
+  // Month-over-Month: this month to date vs same days last month
   const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const lastMonthStart = new Date(now.getFullYear(), now.getMonth()-1, 1);
-  const lastMonthEnd = thisMonthStart;
-  const thisWeekStart = (() => { const d = now.getDay(); const diff = d===0?6:d-1; return new Date(now.getFullYear(), now.getMonth(), now.getDate()-diff); })();
-  const lastWeekStart = new Date(thisWeekStart.getTime() - 7*86400000);
+  const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const dayOfMonth = now.getDate();
+  const lastMonthSameDay = new Date(now.getFullYear(), now.getMonth() - 1, Math.min(dayOfMonth, new Date(now.getFullYear(), now.getMonth(), 0).getDate()), 23, 59, 59, 999);
 
-  const sum = (from, to) => (STATE.logs||[]).filter(l => l.type==='OUT' && new Date(l.timestamp)>=from && new Date(l.timestamp)<to).reduce((s,l)=>s+Number(l.total||0),0);
-  const tm = sum(thisMonthStart, new Date(now.getTime()+86400000));
-  const lm = sum(lastMonthStart, lastMonthEnd);
-  const tw = sum(thisWeekStart, new Date(now.getTime()+86400000));
-  const lw = sum(lastWeekStart, thisWeekStart);
-  const mom = lm > 0 ? ((tm - lm) / lm) * 100 : 0;
-  const wow = lw > 0 ? ((tw - lw) / lw) * 100 : 0;
-  const vol = sales.reduce((s,l)=>s+Number(l.qty||0),0);
+  // Week-over-Week: last 7 days vs previous 7 days
+  const weekStart = startOfDay(addDays(today0, -6));
+  const prevWeekEnd = endOfDay(addDays(today0, -7));
+  const prevWeekStart = startOfDay(addDays(today0, -13));
 
-  const elMoM = document.getElementById('gMoM');
-  elMoM.textContent = (mom>=0?'+':'') + mom.toFixed(1) + '%';
-  elMoM.style.color = mom >= 0 ? '#10b981' : '#ef4444';
-  const elWoW = document.getElementById('gWoW');
-  elWoW.textContent = (wow>=0?'+':'') + wow.toFixed(1) + '%';
-  elWoW.style.color = wow >= 0 ? '#10b981' : '#ef4444';
-  document.getElementById('gADR').textContent = money(sales.reduce((s,l)=>s+Number(l.total||0),0) / days);
-  document.getElementById('gVel').textContent = (vol / days).toFixed(1);
+  const sumRange = (from, to) => (STATE.logs || [])
+    .filter(l => l.type === 'OUT' && inRange(l._ts || l.timestamp, from, to))
+    .reduce((s, l) => s + saleRevenue(l), 0);
+
+  const momCur = sumRange(thisMonthStart, endOfDay(now));
+  const momPrev = sumRange(lastMonthStart, lastMonthSameDay);
+  const mom = momPrev > 0 ? ((momCur - momPrev) / momPrev) * 100 : (momCur > 0 ? 100 : 0);
+
+  const wowCur = sumRange(weekStart, endOfDay(now));
+  const wowPrev = sumRange(prevWeekStart, prevWeekEnd);
+  const wow = wowPrev > 0 ? ((wowCur - wowPrev) / wowPrev) * 100 : (wowCur > 0 ? 100 : 0);
+
+  const vol = sales.reduce((s, l) => s + toNum(l.qty), 0);
+  const rev = sales.reduce((s, l) => s + saleRevenue(l), 0);
+
+  const set = (id, v, cls) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = v;
+    if (cls) el.className = cls;
+  };
+  set('gMoM', (mom >= 0 ? '+' : '') + pct(mom), 'text-xl font-black mt-1 ' + (mom >= 0 ? 'text-emerald-400' : 'text-red-400'));
+  set('gWoW', (wow >= 0 ? '+' : '') + pct(wow), 'text-xl font-black mt-1 ' + (wow >= 0 ? 'text-emerald-400' : 'text-red-400'));
+  set('gADR', money(rev / Math.max(days, 1)));
+  set('gVel', (vol / Math.max(days, 1)).toFixed(1));
 }
 
-function renderKPI(rev, vol, np) {
+function renderKPI(rev, vol, np, days) {
   const c = STATE.config || {};
-  const tRev = Number(c.kpiTargetRevenue || 50000);
-  const tVol = Number(c.kpiTargetVolume || 1500);
-  const tProfit = Number(c.kpiTargetProfit || 15000);
-  const pRev = Math.min(100, (rev / tRev) * 100);
-  const pVol = Math.min(100, (vol / tVol) * 100);
-  const pProfit = Math.min(100, (np / tProfit) * 100);
-  document.getElementById('kpiRevLabel').textContent = money(rev) + ' / ' + money(tRev);
-  document.getElementById('kpiRevBar').style.width = pRev + '%';
-  document.getElementById('kpiVolLabel').textContent = num(vol) + ' / ' + num(tVol);
-  document.getElementById('kpiVolBar').style.width = pVol + '%';
-  document.getElementById('kpiProfitLabel').textContent = money(np) + ' / ' + money(tProfit);
-  document.getElementById('kpiProfitBar').style.width = Math.max(0, pProfit) + '%';
+  const tRev = toNum(c.kpiTargetRevenue) || 50000;
+  const tVol = toNum(c.kpiTargetVolume) || 1500;
+  const tProfit = toNum(c.kpiTargetProfit) || 15000;
+  // scale monthly targets to selected period length
+  const scale = Math.max(days, 1) / 30;
+  const targetRev = tRev * scale;
+  const targetVol = tVol * scale;
+  const targetProfit = tProfit * scale;
+  const pRev = targetRev > 0 ? Math.min(100, (rev / targetRev) * 100) : 0;
+  const pVol = targetVol > 0 ? Math.min(100, (vol / targetVol) * 100) : 0;
+  const pProf = targetProfit > 0 ? Math.min(100, (np / targetProfit) * 100) : 0;
+
+  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const setBar = (id, p) => { const el = document.getElementById(id); if (el) el.style.width = Math.max(0, Math.min(100, p)) + '%'; };
+
+  setText('kpiRevLabel', money(rev) + ' / ' + money(targetRev) + ' (' + pct(pRev) + ')');
+  setText('kpiVolLabel', num(vol) + ' / ' + num(targetVol) + ' (' + pct(pVol) + ')');
+  setText('kpiProfitLabel', money(np) + ' / ' + money(targetProfit) + ' (' + pct(pProf) + ')');
+  setBar('kpiRevBar', pRev);
+  setBar('kpiVolBar', pVol);
+  setBar('kpiProfitBar', pProf);
 }
 
 function renderHealth(rev, vol, np, gp, bills, days) {
@@ -868,36 +1203,43 @@ function renderHealth(rev, vol, np, gp, bills, days) {
   if (bills > 20) score += 8;
   score = Math.max(0, Math.min(100, score));
   const el = document.getElementById('healthScore');
-  el.textContent = Math.round(score);
-  el.style.color = score >= 70 ? '#10b981' : score >= 45 ? '#f59e0b' : '#ef4444';
-  document.getElementById('healthLabel').textContent = score >= 70 ? 'แข็งแรงดี' : score >= 45 ? 'ปานกลาง ต้องเฝ้าระวัง' : 'อ่อนแอ ต้องปรับปรุง';
-  document.getElementById('healthBreakdown').innerHTML = `
-    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Net Margin</div><div class="font-bold ${nm>=0?'text-emerald-400':'text-red-400'}">${pct(nm)}</div></div>
-    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Gross Margin</div><div class="font-bold text-emerald-400">${pct(gm)}</div></div>
-    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Velocity</div><div class="font-bold text-blue-400">${vel.toFixed(1)}/วัน</div></div>
-    <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Bills</div><div class="font-bold text-purple-400">${bills}</div></div>
-  `;
-
-  // Scorecard items
+  if (el) {
+    el.textContent = Math.round(score);
+    el.style.color = score >= 70 ? '#10b981' : score >= 45 ? '#f59e0b' : '#ef4444';
+  }
+  const label = document.getElementById('healthLabel');
+  if (label) label.textContent = score >= 70 ? 'แข็งแรงดี' : score >= 45 ? 'ปานกลาง ต้องเฝ้าระวัง' : 'อ่อนแอ ต้องปรับปรุง';
+  const bd = document.getElementById('healthBreakdown');
+  if (bd) {
+    bd.innerHTML = `
+      <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Net Margin</div><div class="font-bold ${nm >= 0 ? 'text-emerald-400' : 'text-red-400'}">${pct(nm)}</div></div>
+      <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Gross Margin</div><div class="font-bold text-emerald-400">${pct(gm)}</div></div>
+      <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Velocity</div><div class="font-bold text-blue-400">${vel.toFixed(1)}/วัน</div></div>
+      <div class="bg-black/30 rounded-lg p-2"><div class="text-gray-500">Bills</div><div class="font-bold text-purple-400">${bills}</div></div>
+    `;
+  }
   const items = [
     { label: 'รายได้', value: money(rev), color: '#10b981' },
-    { label: 'กำไรสุทธิ', value: money(np), color: np>=0?'#10b981':'#ef4444' },
+    { label: 'กำไรสุทธิ', value: money(np), color: np >= 0 ? '#10b981' : '#ef4444' },
     { label: 'Gross Margin', value: pct(gm), color: '#3b82f6' },
-    { label: 'Net Margin', value: pct(nm), color: nm>=0?'#10b981':'#ef4444' },
-    { label: 'ปริมาณ', value: num(vol)+' ขวด', color: '#8b5cf6' },
-    { label: 'Velocity', value: vel.toFixed(1)+'/วัน', color: '#06b6d4' },
-    { label: 'ATV', value: bills>0?money(rev/bills):'—', color: '#f59e0b' },
-    { label: 'Health Score', value: Math.round(score)+'/100', color: score>=70?'#10b981':score>=45?'#f59e0b':'#ef4444' }
+    { label: 'Net Margin', value: pct(nm), color: nm >= 0 ? '#10b981' : '#ef4444' },
+    { label: 'ปริมาณ', value: num(vol) + ' ขวด', color: '#8b5cf6' },
+    { label: 'Velocity', value: vel.toFixed(1) + '/วัน', color: '#06b6d4' },
+    { label: 'ATV', value: bills > 0 ? money(rev / bills) : '—', color: '#f59e0b' },
+    { label: 'Health Score', value: Math.round(score) + '/100', color: score >= 70 ? '#10b981' : score >= 45 ? '#f59e0b' : '#ef4444' }
   ];
-  document.getElementById('scorecardGrid').innerHTML = items.map(i => `
-    <div class="bg-black/30 border border-white/5 rounded-xl p-3 text-center">
-      <div class="text-[10px] text-gray-500">${i.label}</div>
-      <div class="text-lg font-bold mt-1" style="color:${i.color}">${i.value}</div>
-    </div>
-  `).join('');
+  const grid = document.getElementById('scorecardGrid');
+  if (grid) {
+    grid.innerHTML = items.map(i => `
+      <div class="bg-black/30 border border-white/5 rounded-xl p-3 text-center">
+        <div class="text-[10px] text-gray-500">${i.label}</div>
+        <div class="text-lg font-bold mt-1" style="color:${i.color}">${i.value}</div>
+      </div>
+    `).join('');
+  }
 }
 
-function renderInsights(rev, vol, np, gp, cogs, exp, sales, days) {
+function renderInsights(rev, vol, np, gp, cogs, exp, sales, days, bills) {
   const insights = [];
   const nm = rev > 0 ? (np / rev) * 100 : 0;
   const gm = rev > 0 ? (gp / rev) * 100 : 0;
@@ -916,28 +1258,42 @@ function renderInsights(rev, vol, np, gp, cogs, exp, sales, days) {
   const byRecipe = {};
   sales.forEach(l => {
     const rt = l.recipeType || 'RED';
-    byRecipe[rt] = (byRecipe[rt] || 0) + Number(l.qty||0);
+    byRecipe[rt] = (byRecipe[rt] || 0) + toNum(l.qty);
   });
-  const topRecipe = Object.entries(byRecipe).sort((a,b)=>b[1]-a[1])[0];
-  if (topRecipe) insights.push({ type: 'info', text: `สูตรขายดีที่สุด: ${topRecipe[0]} (${topRecipe[1]} ขวด)` });
+  const topRecipe = Object.entries(byRecipe).sort((a, b) => b[1] - a[1])[0];
+  if (topRecipe) insights.push({ type: 'info', text: 'สูตรขายดีที่สุด: ' + topRecipe[0] + ' (' + topRecipe[1] + ' ขวด)' });
 
   if (exp > rev * 0.3 && rev > 0) insights.push({ type: 'danger', text: 'ค่าใช้จ่ายสูงกว่า 30% ของรายได้ — ควรควบคุม OpEx' });
 
-  const list = document.getElementById('insightsList');
-  list.innerHTML = insights.length ? insights.map(i => `<div class="insight-box ${i.type}"><div class="text-sm text-gray-200">${i.text}</div></div>`).join('') : '<div class="text-gray-500 text-sm">ยังไม่มี insights เพียงพอ</div>';
+  if (!(STATE.logs || []).length) insights.push({ type: 'warning', text: 'ยังไม่มีข้อมูล Logs — กดซิงค์หรือตรวจสอบ API URL' });
 
-  // Executive summary
+  const list = document.getElementById('insightsList');
+  if (list) {
+    list.innerHTML = insights.length
+      ? insights.map(i => `<div class="insight-box ${i.type}"><div class="text-sm text-gray-200">${esc(i.text)}</div></div>`).join('')
+      : '<div class="text-gray-500 text-sm">ยังไม่มี insights เพียงพอ</div>';
+  }
+
   const exec = document.getElementById('execSummary');
-  exec.innerHTML = `
-    <p>ในช่วงที่เลือก ธุรกิจมียอดขาย <strong class="text-emerald-400">${money(rev)}</strong> จากปริมาณ <strong>${num(vol)} ขวด</strong> (${bills} บิล) กำไรสุทธิอยู่ที่ <strong class="${np>=0?'text-emerald-400':'text-red-400'}">${money(np)}</strong> (Net Margin ${pct(nm)}).</p>
-    <p>Gross Margin ${pct(gm)} · ความเร็วขายเฉลี่ย ${vel.toFixed(1)} ขวด/วัน · ค่าใช้จ่าย ${money(exp)}.</p>
-    <p class="text-gray-400 text-xs mt-2">ข้อมูลคำนวณจาก Logs + Expenses + Config ต้นทุนในระบบ · อัปเดตแบบเรียลไทม์เมื่อซิงค์</p>
-  `;
+  if (exec) {
+    exec.innerHTML = `
+      <p>ในช่วงที่เลือก ธุรกิจมียอดขาย <strong class="text-emerald-400">${money(rev)}</strong> จากปริมาณ <strong>${num(vol)} ขวด</strong> (${bills} บิล) กำไรสุทธิอยู่ที่ <strong class="${np >= 0 ? 'text-emerald-400' : 'text-red-400'}">${money(np)}</strong> (Net Margin ${pct(nm)}).</p>
+      <p>Gross Margin ${pct(gm)} · ความเร็วขายเฉลี่ย ${vel.toFixed(1)} ขวด/วัน · ค่าใช้จ่าย ${money(exp)} · ต้นทุนขาย ${money(cogs)}.</p>
+      <p class="text-gray-400 text-xs mt-2">คำนวณจาก Logs + Expenses + Config ต้นทุน (สูตรเดียวกับ POS) · ช่วงวันที่แบบ local timezone · จำนวนวัน = ${days} วัน</p>
+    `;
+  }
 }
 
 /* ---------- BOOT ---------- */
 document.addEventListener('DOMContentLoaded', () => {
   console.log('%c🍃 Advanced Analytics ' + APP_VERSION, 'color:#10b981;font-size:16px;font-weight:bold');
+  // expose for UI buttons
+  window.syncData = syncData;
+  window.setPeriod = setPeriod;
+  window.applyCustomPeriod = applyCustomPeriod;
+  window.toggleSidebar = toggleSidebar;
+  window.closeSidebar = closeSidebar;
+  window.scrollToSection = scrollToSection;
   syncData();
 });
 </script>
